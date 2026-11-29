@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Entrar{% endblock %}
+{% block banner_title %}Entre na aventura{% endblock %}
+{% block content %}
+<h2 id="titulo-login">Entrar</h2>
+<form method="post" aria-labelledby="titulo-login">
+    {% csrf_token %}
+    {% if form.errors %}
+        <p class="erros" role="alert">Usuário ou senha inválidos. Tente novamente.</p>
+    {% endif %}
+    <div class="campo">
+        <label for="id_username">Nome de usuário</label>
+        <input id="id_username" name="username" type="text" autocomplete="username" required value="{{ form.username.value|default_if_none:'' }}">
+    </div>
+    <div class="campo">
+        <label for="id_password">Senha</label>
+        <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Entrar</button>
+</form>
+<p class="link">Ainda não possui conta? <a href="{% url 'register' %}">Cadastrar</a></p>
+{% endblock %}

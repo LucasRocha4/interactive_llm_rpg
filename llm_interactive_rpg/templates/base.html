@@ -1,0 +1,26 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{% endblock %} - RPG IA</title>
+    <link rel="stylesheet" href="{% static 'app/css/paleta_1.css' %}">
+    <link rel="stylesheet" href="{% static 'app/css/auth.css' %}">
+</head>
+<body>
+<main class="container">
+    <section class="banner" aria-labelledby="titulo-banner">
+        <h1 id="titulo-banner">{% block banner_title %}{% endblock %}</h1>
+        <p>Prepare-se para iniciar uma aventura única.</p>
+        <p><a href="{% url 'home' %}">Voltar ao início</a></p>
+    </section>
+    <section class="formulario">
+        {% if messages %}
+            {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </section>
+</main>
+</body>
+</html>

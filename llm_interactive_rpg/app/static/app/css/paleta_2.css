@@ -1,0 +1,32 @@
+/* Paleta 2: ametista, lavanda e jade */
+:root {
+  color-scheme: dark;
+  --noite: #0d0818;
+  --sombra-vinho: #1b1030;
+  --vinho: #2e1a55;
+  --vinho-claro: #452878;
+  --vidro: rgba(28, 15, 48, .76);
+  --vidro-escuro: rgba(16, 9, 29, .86);
+  --ouro: #54c995;
+  --ouro-luz: #a8f0c6;
+  --ouro-sombra: #286c50;
+  --rosa: #c7a6ff;
+  --rosa-suave: #9572cb;
+  --creme: #f7f3ff;
+  --texto-suave: #ddd5eb;
+  --borda: rgba(199, 166, 255, .23);
+  --borda-ouro: rgba(84, 201, 149, .3);
+  --sombra: 0 24px 70px rgba(5, 3, 13, .42);
+  --noite-rgb: 13, 8, 24;
+  --ouro-rgb: 84, 201, 149;
+  --rosa-rgb: 199, 166, 255;
+  --vinho-rgb: 76, 42, 116;
+  --metal-claro: #a8f0c6;
+  --metal-meio: #3fbf7f;
+  --metal-escuro: #1f6b4a;
+  --metal-texto: #0e241b;
+  --metal-base: #174b36;
+  --metal-sombra-rgb: 19, 72, 49;
+  --metal-luz-rgb: 211, 255, 229;
+  --foco: #c8ffe0;
+}
