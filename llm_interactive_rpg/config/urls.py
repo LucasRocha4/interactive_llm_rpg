@@ -23,6 +23,8 @@ urlpatterns = [
     path('guilu/', admin.site.urls),
     path('', views.home, name='home'),
     path('hub/', views.hub, name='hub'),
+    path('jogo/', views.jogo_demo, name='jogo_demo'),
+    path('jogo/turno/', views.turno_demo, name='turno_demo'),
     path('contas/login/', auth_views.LoginView.as_view(
         template_name='accounts/login.html',
     ), name='login'),

@@ -20,7 +20,6 @@
     <span class="luz luz--duas"></span>
     <span class="estrela-cadente" id="estrelaCadente"></span>
   </div>
-  <div class="efeitos-destino" id="efeitosDestino" aria-hidden="true"></div>
 
   <header class="topo">
     <a class="marca" href="#inicio" aria-label="O Último Lançamento — início">
@@ -39,38 +38,6 @@
   </header>
 
   <main id="inicio">
-    <section class="hero" aria-labelledby="titulo-principal">
-      <div class="hero-copy">
-        <h1 id="titulo-principal">O ÚLTIMO<br><em>LANÇAMENTO</em></h1>
-        <p class="subtitulo">Cada história é única. A sua começa agora.</p>
-        <p class="apresentacao">
-          Uma aventura narrada por uma <strong>inteligência artificial</strong>,
-          onde os dados são rolados pelo <strong>próprio sistema</strong>.
-          O destino não está nas suas mãos: só as decisões estão.
-        </p>
-        {% if user.is_authenticated %}
-        <a class="botao botao--dourado botao--hero" href="{% url 'hub' %}">Acessar hub <span aria-hidden="true">↗</span></a>
-        {% else %}
-        <a class="botao botao--dourado botao--hero" href="{% url 'register' %}">Cadastrar <span aria-hidden="true">↗</span></a>
-        {% endif %}
-      </div>
-
-      <div class="reliquia" aria-label="Dado interativo">
-        <div class="reliquia-halo" aria-hidden="true"></div>
-        <div class="reliquia-orbita reliquia-orbita--externa" aria-hidden="true"></div>
-        <div class="reliquia-orbita reliquia-orbita--interna" aria-hidden="true"></div>
-        <span class="reliquia-marca reliquia-marca--topo" aria-hidden="true">✦</span>
-        <span class="reliquia-marca reliquia-marca--base" aria-hidden="true">✦</span>
-        <button class="dado-grande" id="dadoGrande" type="button" aria-label="Rolar o dado de vinte lados">20</button>
-        <div class="reliquia-caption">
-          <span class="linha-ornamental" aria-hidden="true"></span>
-          <p class="dado-dica">Clique no dado e teste a sua sorte</p>
-          <span class="linha-ornamental" aria-hidden="true"></span>
-        </div>
-        <p class="dado-resultado" id="dadoResultado" aria-live="polite" aria-atomic="true"></p>
-      </div>
-    </section>
-
     <section class="cena secao-revelar" id="cena" aria-label="Cena narrada">
       <div class="cena-cabecalho">
         <span class="cena-selo" aria-hidden="true">✦</span>
@@ -83,6 +50,25 @@
       <p class="confirmacao-escolha" id="confirmacaoEscolha" aria-live="polite" aria-atomic="true"></p>
       <div class="escolhas" id="escolhas"></div>
     </section>
+
+    <section class="hero" aria-labelledby="titulo-principal">
+      <div class="hero-copy">
+        <h1 id="titulo-principal">O DESTINO<br><em>É LANÇADO</em></h1>
+        <p class="subtitulo">Um mundo em ruínas, uma história que só existe quando você joga.</p>
+        <p class="apresentacao">
+          <strong>O Último Lançamento</strong> é um RPG narrado por uma <strong>inteligência artificial</strong>,
+          com os dados rolados pelo <strong>próprio sistema</strong>. Você desperta numa terra de neblina,
+          cidades em ruínas e portos sem tripulação, onde um dado de ouro ainda gira sobre um altar esquecido.
+          O destino não está nas suas mãos: só as decisões estão.
+        </p>
+        {% if user.is_authenticated %}
+        <a class="botao botao--dourado botao--hero" href="{% url 'hub' %}">Acessar hub <span aria-hidden="true">↗</span></a>
+        {% else %}
+        <a class="botao botao--dourado botao--hero" href="{% url 'register' %}">Cadastrar <span aria-hidden="true">↗</span></a>
+        {% endif %}
+      </div>
+    </section>
+
 
     <span class="linha-destino secao-revelar" aria-hidden="true"></span>
 
@@ -119,7 +105,7 @@
         <li><span class="passo-numero">01</span><span>Crie uma conta e inicie uma jornada.</span><i aria-hidden="true">▤</i></li>
         <li><span class="passo-numero">02</span><span>Escolha as características do seu personagem e a sua arma.</span><i aria-hidden="true">⚔</i></li>
         <li><span class="passo-numero">03</span><span>O sistema rola os dados e a IA narra o que acontece.</span><i aria-hidden="true">⚄</i></li>
-        <li><span class="passo-numero">04</span><span>Jogue sozinho agora e, em breve, com os seus amigos. Vence quem fizer a melhor jogada.</span><i aria-hidden="true">⌖</i></li>
+        <li><span class="passo-numero">04</span><span>Decida, role e veja a história tomar um novo rumo a cada escolha.</span><i aria-hidden="true">⌖</i></li>
       </ol>
     </section>
 
@@ -127,7 +113,7 @@
 
     <section class="chamada secao-revelar">
       <span class="chamada-simbolo" aria-hidden="true">✳</span>
-      <p>Venha jogar sozinho ou com amigos.</p>
+      <p>Sua aventura está esperando.</p>
       {% if user.is_authenticated %}
       <a class="botao botao--dourado botao--grande" href="{% url 'hub' %}">Acessar hub <span aria-hidden="true">↗</span></a>
       {% else %}
@@ -137,6 +123,7 @@
   </main>
 
   <footer class="rodape"><span>O ÚLTIMO LANÇAMENTO</span><span class="rodape-linha" aria-hidden="true"></span><span>✦</span></footer>
+  <script id="config-home" type="application/json">{"paginaCadastro": "{% if user.is_authenticated %}{% url 'hub' %}{% else %}{% url 'register' %}{% endif %}"}</script>
   <script src="{% static 'app/js/index_modelo_2.js' %}"></script>
 </body>
 </html>

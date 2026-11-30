@@ -2,126 +2,21 @@
   'use strict';
 
   const movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const dado = document.getElementById('dadoGrande');
-  const resultadoDado = document.getElementById('dadoResultado');
   const textoCena = document.getElementById('textoCena');
   const paragrafoCena = textoCena.closest('[aria-live]');
   const escolhas = document.getElementById('escolhas');
   const confirmacaoEscolha = document.getElementById('confirmacaoEscolha');
   const cenaElemento = document.getElementById('cena');
-  const seloNarrador = document.querySelector('.cena-selo');
-  const reliquia = document.querySelector('.reliquia');
-  const efeitosDestino = document.getElementById('efeitosDestino');
   const estrelaCadente = document.getElementById('estrelaCadente');
-  let rolando = false;
-  let indiceCena = 0;
+  const PAGINA_CADASTRO = JSON.parse(document.getElementById('config-home').textContent).paginaCadastro;
+  const indiceCena = 0; // a demonstração usa só a primeira cena; as outras ficam guardadas para uso futuro
   let digitando = false;
   let escolhaPendente = false;
   let temporizadorTexto = 0;
-  let temporizadorEfeito = 0;
   let temporizadorEstrela = 0;
   let quadroParallax = 0;
 
   const espera = (milissegundos) => new Promise((resolver) => window.setTimeout(resolver, milissegundos));
-
-  function centroDoDado() {
-    const caixa = dado.getBoundingClientRect();
-    return { x: caixa.left + caixa.width / 2, y: caixa.top + caixa.height / 2 };
-  }
-
-  // Emite anéis e faíscas a partir do dado nos resultados críticos.
-  function manifestarDestino(valor) {
-    if ((valor !== 20 && valor !== 1) || movimentoReduzido.matches) return;
-    const critico = valor === 20 ? 'critico-20' : 'critico-1';
-    const centro = centroDoDado();
-    document.body.classList.remove('resultado-critico-20', 'resultado-critico-1');
-    document.body.classList.add(`resultado-${critico}`);
-    efeitosDestino.className = `efeitos-destino efeitos-destino--${critico}`;
-    efeitosDestino.style.setProperty('--origem-x', `${centro.x}px`);
-    efeitosDestino.style.setProperty('--origem-y', `${centro.y}px`);
-    efeitosDestino.style.setProperty('--escala-anel', String(Math.ceil(Math.hypot(window.innerWidth, window.innerHeight) / 18)));
-    efeitosDestino.replaceChildren();
-
-    for (let indice = 0; indice < 3; indice += 1) {
-      const anel = document.createElement('span');
-      anel.className = 'anel-destino';
-      anel.style.setProperty('--atraso', `${indice * 170}ms`);
-      efeitosDestino.appendChild(anel);
-    }
-    for (let indice = 0; indice < 30; indice += 1) {
-      const particula = document.createElement('span');
-      const angulo = Math.random() * Math.PI * 2;
-      const distancia = 70 + Math.random() * Math.min(window.innerWidth, window.innerHeight) * .48;
-      particula.className = 'particula-destino';
-      particula.style.setProperty('--dx', `${Math.cos(angulo) * distancia}px`);
-      particula.style.setProperty('--dy', `${Math.sin(angulo) * distancia}px`);
-      particula.style.setProperty('--atraso', `${Math.random() * 170}ms`);
-      efeitosDestino.appendChild(particula);
-    }
-
-    seloNarrador.classList.add('pulso-destino');
-    window.clearTimeout(temporizadorEfeito);
-    temporizadorEfeito = window.setTimeout(() => {
-      document.body.classList.remove('resultado-critico-20', 'resultado-critico-1');
-      efeitosDestino.replaceChildren();
-      seloNarrador.classList.remove('pulso-destino');
-    }, 1900);
-  }
-
-  function atualizarInclinacaoDado(evento) {
-    if (evento.pointerType === 'touch') return;
-    const caixa = reliquia.getBoundingClientRect();
-    const x = (evento.clientX - caixa.left) / caixa.width;
-    const y = (evento.clientY - caixa.top) / caixa.height;
-    dado.style.setProperty('--inclinacao-x', `${(0.5 - y) * 11}deg`);
-    dado.style.setProperty('--inclinacao-y', `${(x - 0.5) * 11}deg`);
-    dado.style.setProperty('--reflexo-x', `${Math.round(x * 100)}%`);
-    dado.style.setProperty('--reflexo-y', `${Math.round(y * 100)}%`);
-  }
-
-  reliquia.addEventListener('pointermove', atualizarInclinacaoDado);
-  reliquia.addEventListener('pointerleave', () => {
-    dado.style.setProperty('--inclinacao-x', '0deg');
-    dado.style.setProperty('--inclinacao-y', '0deg');
-    dado.style.setProperty('--reflexo-x', '50%');
-    dado.style.setProperty('--reflexo-y', '20%');
-  });
-
-  // Anima a rolagem e anuncia somente o resultado final.
-  dado.addEventListener('click', async () => {
-    if (rolando) return;
-    rolando = true;
-    dado.disabled = true;
-    document.body.classList.remove('resultado-critico-20', 'resultado-critico-1');
-    efeitosDestino.replaceChildren();
-    window.clearTimeout(temporizadorEfeito);
-    seloNarrador.classList.remove('pulso-destino');
-    resultadoDado.textContent = '';
-    dado.classList.remove('rolando');
-    dado.classList.add('preparando');
-    await espera(movimentoReduzido.matches ? 0 : 360);
-    dado.classList.remove('preparando');
-    void dado.offsetWidth;
-    dado.classList.add('rolando');
-
-    const duracao = movimentoReduzido.matches ? 0 : 1200;
-    const intervalo = duracao ? window.setInterval(() => {
-      dado.textContent = String(Math.floor(Math.random() * 20) + 1);
-    }, 68) : null;
-
-    window.setTimeout(() => {
-      if (intervalo) window.clearInterval(intervalo);
-      const valor = Math.floor(Math.random() * 20) + 1;
-      dado.textContent = String(valor);
-      if (valor === 20) resultadoDado.textContent = 'Acerto crítico! O destino sorri para você.';
-      else if (valor === 1) resultadoDado.textContent = 'Falha crítica... o narrador está rindo.';
-      else if (valor >= 11) resultadoDado.textContent = 'Boa rolagem! A aventura continua.';
-      else resultadoDado.textContent = 'Hmm... o destino não está do seu lado.';
-      manifestarDestino(valor);
-      dado.disabled = false;
-      rolando = false;
-    }, duracao);
-  });
 
   // Cenas e escolhas da demonstração.
   const cenas = [
@@ -266,9 +161,9 @@
       const botao = document.createElement('button');
       botao.type = 'button';
       botao.textContent = 'Continuar a história';
+      // Depois da primeira escolha, a história continua na página de cadastro/login.
       botao.addEventListener('click', () => {
-        indiceCena = (indiceCena + 1) % cenas.length;
-        mostrarCena();
+        window.location.href = PAGINA_CADASTRO;
       });
       escolhas.appendChild(botao);
       escolhas.classList.add('visivel');

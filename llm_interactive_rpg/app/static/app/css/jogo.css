@@ -1,0 +1,15 @@
+.jogo { max-width: 900px; padding: 32px 0 64px; }
+.jogo h1 { font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.03em; line-height: 1.1; }
+.jogo > p, #formAcao p { color: var(--texto-suave); }
+#formAcao { display: grid; gap: 8px; }
+#formAcao label { color: var(--ouro-luz); font-weight: 600; }
+#formAcao textarea { width: 100%; padding: 12px; border: 1px solid var(--ouro); border-radius: 6px; color: var(--creme); background: var(--noite); font: inherit; resize: vertical; }
+#formAcao textarea:focus-visible { outline: 2px solid var(--ouro-luz); outline-offset: 3px; }
+#formAcao p { margin: 0; font-size: .85rem; }
+.jogo .reliquia { margin: 0 auto; max-width: 500px; }
+.dado-grande canvas[hidden], .dado-3d span[hidden] { display: none; }
+.jogo .dado-resultado { padding: 0 8px; }
+@media (max-width: 600px) {
+  .jogo { padding-top: 24px; }
+  .jogo .reliquia { margin-top: 0; }
+}

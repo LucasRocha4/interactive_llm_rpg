@@ -1,0 +1,52 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17090d">
+  <title>Partida de demonstração - O Último Lançamento</title>
+  <link rel="stylesheet" href="{% static 'app/css/paleta_1.css' %}">
+  <link rel="stylesheet" href="{% static 'app/css/conf.css' %}">
+  <link rel="stylesheet" href="{% static 'app/css/dado.css' %}">
+  <link rel="stylesheet" href="{% static 'app/css/jogo.css' %}">
+</head>
+<body>
+  <div class="ambiente" aria-hidden="true"></div>
+  <div class="efeitos-destino" id="efeitosDestino" aria-hidden="true"></div>
+  <header class="topo">
+    <a class="marca" href="{% url 'home' %}"><span class="marca-simbolo" aria-hidden="true">✦</span> O Último <b>Lançamento</b></a>
+    <nav class="navegacao"><a class="link-entrar" href="{% url 'hub' %}">Voltar ao hub</a></nav>
+  </header>
+  <main class="jogo">
+    <h1>Partida de demonstração</h1>
+    <p>Jogue com Bongo Chulé em uma cena de demonstração. O progresso fica nesta sessão e não altera campanhas.</p>
+    <form id="formAcao" action="{% url 'turno_demo' %}" method="post">
+      {% csrf_token %}
+      <label for="acao">O que você quer fazer?</label>
+      <textarea id="acao" name="acao" rows="2" maxlength="500" required placeholder="Ex.: atacar o rato selvagem"></textarea>
+      <p>Escreva sua ação e ative o dado para enviá-la ao motor.</p>
+    </form>
+    <div class="reliquia" aria-label="Dado interativo">
+      <div class="reliquia-halo" aria-hidden="true"></div>
+      <div class="reliquia-orbita reliquia-orbita--externa" aria-hidden="true"></div>
+      <div class="reliquia-orbita reliquia-orbita--interna" aria-hidden="true"></div>
+      <span class="reliquia-marca reliquia-marca--topo" aria-hidden="true">✦</span>
+      <span class="reliquia-marca reliquia-marca--base" aria-hidden="true">✦</span>
+      <button class="dado-grande" id="dadoGrande" type="submit" form="formAcao" aria-label="Enviar ação e rolar o dado de vinte lados"><span>20</span><canvas hidden></canvas></button>
+      <div class="reliquia-caption"><span class="linha-ornamental" aria-hidden="true"></span><p class="dado-dica">Ative o dado para decidir sua ação</p><span class="linha-ornamental" aria-hidden="true"></span></div>
+      <p class="dado-resultado" id="dadoResultado" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
+    <section class="cena" aria-label="Cena narrada">
+      <div class="cena-cabecalho"><span class="cena-selo" aria-hidden="true">✦</span><p class="rotulo">O NARRADOR</p><span class="cena-linha" aria-hidden="true"></span></div>
+      <p class="texto" id="narracao" aria-live="polite" aria-atomic="true">{% if ultimo_turno %}{{ ultimo_turno.narracao }}{% else %}Você está em uma clareira. Um rato selvagem e uma cobra-d'água estão por perto. O que você faz?{% endif %}</p>
+    </section>
+  </main>
+  <script type="importmap">
+    {"imports": {"three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"}}
+  </script>
+  {{ ultimo_turno|json_script:"ultimo-turno" }}
+  <script type="module" src="{% static 'app/js/iniciar_dado3d.js' %}"></script>
+  <script src="{% static 'app/js/dado.js' %}" defer></script>
+</body>
+</html>
