@@ -23,6 +23,25 @@ python -m pip install -r requirements.txt
 python llm_interactive_rpg/manage.py runserver
 ```
 
+Antes de criar contas, aplique as migrações com `python llm_interactive_rpg/manage.py migrate`.
+A página inicial oferece cadastro e login; após entrar, o hub fica disponível em
+`/hub/`. O hub apresenta uma demonstração visual: iniciar ou continuar jornadas e
+convidar amigos ainda não estão conectados ao backend. O cadastro salva nome de
+usuário, email e senha; o campo de gênero do protótipo não é persistido.
+
+O link "Experimentar partida de demonstração" no hub abre `/jogo/`. Descreva
+uma ação e ative o dado: o Gemini interpreta a ação, o motor executa as regras e
+o narrador recebe o resultado do motor. A demonstração usa Bongo Chulé e uma
+cena de exemplo; seu estado fica na sessão de login e não altera campanhas.
+Algumas ações não exigem rolagem ou precisam de esclarecimento. É necessário
+configurar `GEMINI_API_KEY` para interpretar ações.
+
+O dado 3D usa Three.js 0.160.0 carregado pela CDN unpkg; sem acesso à CDN ou
+sem WebGL2, a tela usa o dado 2D. Para experimentar os estilos do dado, acrescente
+`?estilo=realista`, `?estilo=meio-termo` ou `?estilo=cartoon` à URL do jogo.
+Se uma requisição expirar, recarregue a página antes de tentar novamente: a ação
+pode ter sido processada pelo servidor.
+
 Para testar o pipeline atual no terminal:
 
 ```bash

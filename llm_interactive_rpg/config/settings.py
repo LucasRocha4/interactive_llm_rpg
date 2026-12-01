@@ -46,14 +46,14 @@ _allowed_hosts = [
     host.strip()
     for host in os.environ.get(
         'DJANGO_ALLOWED_HOSTS',
-        'localhost,127.0.0.1',
+        'localhost,0.0.0.0',
     ).split(',')
     if host.strip()
 ]
 
 if DEBUG:
     _allowed_hosts = list(
-        dict.fromkeys([*_allowed_hosts, 'localhost', '127.0.0.1'])
+        dict.fromkeys([*_allowed_hosts, 'localhost', '0.0.0.0'])
     )
 
 ALLOWED_HOSTS: list[str] = _allowed_hosts
