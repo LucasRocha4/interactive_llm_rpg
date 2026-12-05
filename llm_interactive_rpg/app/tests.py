@@ -1,11 +1,100 @@
+import os
+import subprocess
+import sys
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
-from django.test import Client, TestCase, override_settings
+from django.contrib.staticfiles.views import serve
+from django.core import checks
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+
+
+class DevelopmentStaticTests(SimpleTestCase):
+    def test_static_serving_is_opt_in_with_debug_disabled(self):
+        script = """
+import django
+django.setup()
+from django.test import Client
+
+client = Client(raise_request_exception=False)
+for url in ('/contas/login/', '/contas/cadastro/'):
+    response = client.get(url)
+    assert response.status_code == 200
+    assert b'/static/app/css/auth.css' in response.content
+
+for url, text, status in (
+    ('/rota-inexistente/', 'O que você procura não está aqui', 404),
+    ('/teste-500/', 'O mestre da masmorra tropeçou', 500),
+):
+    response = client.get(url)
+    assert response.status_code == status
+    assert text in response.content.decode()
+
+for url in (
+    '/static/app/css/auth.css', '/static/app/css/paleta_1.css',
+    '/static/error/css/404.css', '/static/error/js/404.js',
+    '/static/error/css/500.css', '/static/error/js/500.js',
+):
+    response = client.get(url)
+    assert response.status_code == expected_status, (url, response.status_code)
+    if expected_status == 200:
+        assert b''.join(response.streaming_content)
+        response.close()
+"""
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                environment = {
+                    **os.environ,
+                    'DJANGO_SETTINGS_MODULE': 'config.settings',
+                    'DJANGO_SECRET_KEY': 'test-only-key',
+                    'DJANGO_DEBUG': 'False',
+                    'DJANGO_SERVE_STATIC_DEV': str(enabled),
+                    'DJANGO_ALLOWED_HOSTS': 'testserver',
+                }
+                result = subprocess.run(
+                    [sys.executable, '-c', f'expected_status = {200 if enabled else 404}\n{script}'],
+                    cwd=settings.BASE_DIR,
+                    env=environment,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
 class FrontendTests(TestCase):
+    @override_settings(DEBUG=False)
+    def test_custom_error_pages_and_static_assets(self):
+        response = self.client.get('/rota-inexistente/')
+        self.assertContains(response, 'O que você procura não está aqui', status_code=404)
+        self.assertContains(response, '/rota-inexistente/', status_code=404)
+        self.assertContains(response, '/static/error/css/404.css', status_code=404)
+        self.assertContains(response, '/static/error/js/404.js', status_code=404)
+
+        client = Client(raise_request_exception=False)
+        response = client.get(reverse('teste_500'))
+        self.assertContains(response, 'O mestre da masmorra tropeçou', status_code=500)
+        self.assertContains(response, '/static/error/css/500.css', status_code=500)
+        self.assertContains(response, '/static/error/js/500.js', status_code=500)
+
+        for asset in ('error/css/404.css', 'error/js/404.js',
+                      'error/css/500.css', 'error/js/500.js'):
+            with self.subTest(asset=asset):
+                self.assertEqual(
+                    finders.find(asset),
+                    str(settings.BASE_DIR / 'app' / 'static' / asset),
+                )
+                response = serve(RequestFactory().get(f'/static/{asset}'), asset, insecure=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(b''.join(response.streaming_content))
+                response.close()
+
+    def test_staticfiles_configuration_has_no_missing_directories(self):
+        self.assertNotIn('staticfiles.W004', [issue.id for issue in checks.run_checks()])
+
     def test_public_pages_and_static_assets(self):
         response = self.client.get(reverse('home'))
         self.assertContains(response, reverse('login'))

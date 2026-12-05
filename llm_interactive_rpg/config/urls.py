@@ -14,10 +14,19 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from functools import partial
+from re import escape
+
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
-from django.urls import path, include
+from django.contrib.staticfiles.views import serve as serve_static
+from django.urls import path, include, re_path
+from django.views import defaults
 from app import views
+
+handler404 = partial(defaults.page_not_found, template_name='error/404.html')
+handler500 = partial(defaults.server_error, template_name='error/500.html')
 
 urlpatterns = [
     path('guilu/', admin.site.urls),
@@ -32,3 +41,12 @@ urlpatterns = [
     path('contas/cadastro/', views.register, name='register'),
     path('contas/', include('django.contrib.auth.urls')),
 ]
+
+if settings.SERVE_STATIC_DEV:
+    urlpatterns += [
+        re_path(
+            rf'^{escape(settings.STATIC_URL.lstrip("/"))}(?P<path>.*)$',
+            serve_static,
+            {'insecure': True},
+        ),
+    ]

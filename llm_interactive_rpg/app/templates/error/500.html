@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Página não encontrada</title>
-  <link rel="stylesheet" href="{% static 'css/404.css' %}">
+  <title>Erro no servidor</title>
+  <link rel="stylesheet" href="{% static 'error/css/500.css' %}">
 </head>
 <body>
   <div class="texture" aria-hidden="true"></div>
@@ -33,7 +33,6 @@
   <div class="vignette" aria-hidden="true"></div>
   <div class="embers" id="embers" aria-hidden="true"></div>
 
-
   <div class="frame" aria-hidden="true"></div>
   <svg class="corner tl" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 24V8Q2 2 8 2H24" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="8" cy="8" r="3" fill="var(--gold)"/></svg>
   <svg class="corner tr" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 24V8Q2 2 8 2H24" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="8" cy="8" r="3" fill="var(--gold)"/></svg>
@@ -41,12 +40,20 @@
   <svg class="corner br" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 24V8Q2 2 8 2H24" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="8" cy="8" r="3" fill="var(--gold)"/></svg>
 
   <main class="content">
-    <p class="eyebrow">Página perdida</p>
+    <p class="eyebrow">Erro no servidor</p>
 
-    <h1 class="code" aria-label="Erro 404">
-      <span class="gold">4</span>
-      <canvas id="d20" class="die" role="button" tabindex="0" aria-label="Rolar o dado" title="Clique para rolar o dado"></canvas>
-      <span class="gold">4</span>
+    <h1 class="code" aria-label="Erro 500">
+      <span class="gold glitch">5</span>
+      <span class="die-wrap">
+        <canvas id="d20a" class="die" role="button" tabindex="0" aria-label="Rolar os dados" title="Clique para rolar os dados"></canvas>
+        <svg class="die-fallback" viewBox="0 0 120 120" aria-hidden="true" hidden><path d="M60 7L106 42L89 101L31 106L8 52Z" fill="#43111e" stroke="#d4af37" stroke-width="4"/><path d="M60 7L55 42L72 58L50 72L31 106M106 42L72 58L89 101M8 52L55 42" fill="none" stroke="#f4d879" stroke-width="3" stroke-linecap="round"/><text x="60" y="68" text-anchor="middle" fill="#fff8f0" font-size="25" font-family="Georgia,serif">20</text></svg>
+        <span class="smoke" aria-hidden="true"></span>
+      </span>
+      <span class="die-wrap">
+        <canvas id="d20b" class="die" role="button" tabindex="0" aria-label="Rolar os dados" title="Clique para rolar os dados"></canvas>
+        <svg class="die-fallback" viewBox="0 0 120 120" aria-hidden="true" hidden><path d="M60 7L106 42L89 101L31 106L8 52Z" fill="#43111e" stroke="#d4af37" stroke-width="4"/><path d="M60 7L55 42L72 58L50 72L31 106M106 42L72 58L89 101M8 52L55 42" fill="none" stroke="#f4d879" stroke-width="3" stroke-linecap="round"/><text x="60" y="68" text-anchor="middle" fill="#fff8f0" font-size="25" font-family="Georgia,serif">20</text></svg>
+        <span class="smoke" aria-hidden="true"></span>
+      </span>
     </h1>
 
     <svg class="divider" viewBox="0 0 200 12" aria-hidden="true">
@@ -55,21 +62,21 @@
       <path d="M100 1L106 6L100 11L94 6Z" fill="var(--gold)"/>
     </svg>
 
-    <p class="title">O que você procura não está aqui</p>
-    <p class="subtitle">Essa rota saiu do mapa. Role o dado e tente de novo.</p>
+    <p class="title">O mestre da masmorra tropeçou nos próprios dados</p>
+    <p class="subtitle" id="subtitle">Os dados trincaram; os magos já estão consertando.</p>
 
-    <p class="route">Rota procurada: <code id="route-path">{{ request_path }}</code></p>
-    <p class="perception" id="perception" aria-live="polite"></p>
+    <p class="route-unused">Registro: <code id="incident">#------</code></p>
+    <p class="perception" id="perception" aria-live="polite">Role os dados enquanto espera.</p>
 
     <nav class="action-row" aria-label="Ação">
-      <a class="card action-button" href="/">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span class="card-title">Voltar ao início</span>
-      </a>
+      <button class="card action-button retry" id="retry" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="card-title">Tente novamente</span>
+      </button>
     </nav>
 
     <footer class="foot">LLM Interactive RPG</footer>
   </main>
-  <script src="{% static 'js/404.js' %}"></script>
+  <script src="{% static 'error/js/500.js' %}"></script>
 </body>
 </html>

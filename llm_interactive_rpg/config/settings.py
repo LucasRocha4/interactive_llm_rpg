@@ -50,7 +50,7 @@ _allowed_hosts = [
 
 if DEBUG:
     _allowed_hosts = list(
-        dict.fromkeys([*_allowed_hosts, 'localhost', '127.0.0.1', '0.0.0.0'])
+        dict.fromkeys([*_allowed_hosts, 'localhost', '0.0.0.0', '127.0.0.1'])
     )
 
 ALLOWED_HOSTS: list[str] = _allowed_hosts
@@ -141,7 +141,12 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = '/static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']
+SERVE_STATIC_DEV = os.environ.get('DJANGO_SERVE_STATIC_DEV', '').strip().lower() in {
+    '1',
+    'true',
+    'yes',
+    'on',
+}
 
 
 # Email
