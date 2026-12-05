@@ -25,6 +25,7 @@ urlpatterns = [
     path('hub/', views.hub, name='hub'),
     path('jogo/', views.jogo_demo, name='jogo_demo'),
     path('jogo/turno/', views.turno_demo, name='turno_demo'),
+    path('teste-500/', views.teste_500, name='teste_500'),
     path('contas/login/', auth_views.LoginView.as_view(
         template_name='accounts/login.html',
     ), name='login'),

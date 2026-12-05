@@ -1,11 +1,30 @@
+from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
 
-def database_settings(database_url: str | None, base_dir: Path) -> dict:
-    """Converte DATABASE_URL em configuração Django para SQLite ou PostgreSQL."""
+def database_settings(
+    database_url: str | None,
+    base_dir: Path,
+    environment: Mapping[str, str] | None = None,
+) -> dict:
+    """Converte variáveis de ambiente em configuração SQLite ou PostgreSQL."""
+    environment = environment or {}
+
+    # No Compose usamos variáveis separadas para não exigir que a senha seja
+    # escapada como URL quando contiver caracteres especiais.
+    if environment.get("POSTGRES_HOST"):
+        return {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": environment.get("POSTGRES_DB", "rpg"),
+            "USER": environment.get("POSTGRES_USER", "rpg"),
+            "PASSWORD": environment.get("POSTGRES_PASSWORD", ""),
+            "HOST": environment["POSTGRES_HOST"],
+            "PORT": environment.get("POSTGRES_PORT", "5432"),
+        }
+
     if not database_url:
         return {
             "ENGINE": "django.db.backends.sqlite3",

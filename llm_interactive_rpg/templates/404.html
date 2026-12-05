@@ -1,0 +1,75 @@
+{% load static %}<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Página não encontrada</title>
+  <link rel="stylesheet" href="{% static 'css/404.css' %}">
+</head>
+<body>
+  <div class="texture" aria-hidden="true"></div>
+
+  <svg class="map" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke="var(--gold)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M120 700 C300 600 380 760 560 680 S820 520 980 600 S1300 760 1480 560" stroke-dasharray="6 8"/>
+      <path d="M200 180 C360 260 520 120 700 200 S1000 320 1200 220 S1420 140 1500 260" stroke-dasharray="6 8"/>
+      <polyline points="60,430 110,340 150,400 200,300 260,430"/>
+      <polyline points="1340,470 1400,360 1450,430 1500,330 1560,470"/>
+      <polyline points="1180,820 1230,760 1270,800 1320,730 1380,820"/>
+      <circle cx="560" cy="680" r="7"/>
+      <circle cx="980" cy="600" r="7"/>
+      <circle cx="700" cy="200" r="7"/>
+      <circle cx="1200" cy="220" r="7"/>
+      <path d="M1050 430l22 22m0-22l-22 22" stroke-width="3"/>
+      <g transform="translate(190 740)">
+        <circle r="72"/>
+        <circle r="50"/>
+        <path d="M0-98L12-12L98 0L12 12L0 98L-12 12L-98 0L-12-12Z"/>
+      </g>
+    </g>
+    <text x="190" y="624" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="var(--gold)">N</text>
+  </svg>
+
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="embers" id="embers" aria-hidden="true"></div>
+
+
+  <div class="frame" aria-hidden="true"></div>
+  <svg class="corner tl" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 24V8Q2 2 8 2H24" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="8" cy="8" r="3" fill="var(--gold)"/></svg>
+  <svg class="corner tr" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 24V8Q2 2 8 2H24" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="8" cy="8" r="3" fill="var(--gold)"/></svg>
+  <svg class="corner bl" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 24V8Q2 2 8 2H24" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="8" cy="8" r="3" fill="var(--gold)"/></svg>
+  <svg class="corner br" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 24V8Q2 2 8 2H24" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="8" cy="8" r="3" fill="var(--gold)"/></svg>
+
+  <main class="content">
+    <p class="eyebrow">Página perdida</p>
+
+    <h1 class="code" aria-label="Erro 404">
+      <span class="gold">4</span>
+      <canvas id="d20" class="die" role="button" tabindex="0" aria-label="Rolar o dado" title="Clique para rolar o dado"></canvas>
+      <span class="gold">4</span>
+    </h1>
+
+    <svg class="divider" viewBox="0 0 200 12" aria-hidden="true">
+      <line x1="0" y1="6" x2="82" y2="6" stroke="var(--gold-dim)" stroke-width="1"/>
+      <line x1="118" y1="6" x2="200" y2="6" stroke="var(--gold-dim)" stroke-width="1"/>
+      <path d="M100 1L106 6L100 11L94 6Z" fill="var(--gold)"/>
+    </svg>
+
+    <p class="title">O que você procura não está aqui</p>
+    <p class="subtitle">Essa rota saiu do mapa. Role o dado e tente de novo.</p>
+
+    <p class="route">Rota procurada: <code id="route-path">{{ request_path }}</code></p>
+    <p class="perception" id="perception" aria-live="polite"></p>
+
+    <nav class="action-row" aria-label="Ação">
+      <a class="card action-button" href="/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="card-title">Voltar ao início</span>
+      </a>
+    </nav>
+
+    <footer class="foot">LLM Interactive RPG</footer>
+  </main>
+  <script src="{% static 'js/404.js' %}"></script>
+</body>
+</html>

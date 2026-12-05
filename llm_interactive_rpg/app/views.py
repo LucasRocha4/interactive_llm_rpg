@@ -80,3 +80,7 @@ def register(request):
         messages.success(request, 'Conta criada. Entre para continuar.')
         return redirect('login')
     return render(request, 'accounts/register.html', {'form': form})
+
+
+def teste_500(request):
+    raise RuntimeError('Erro 500 temporário para validar a página personalizada.')

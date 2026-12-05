@@ -78,18 +78,23 @@ Consulte [ESTADO_ATUAL.md](ESTADO_ATUAL.md) para os contratos e limites atuais.
 
 ## Executar com Docker
 
-```bash
-docker build -t llm-interactive-rpg .
-docker run --rm --env-file .env -p 8000:8000 llm-interactive-rpg
-```
+O Compose inicia o Django e um PostgreSQL 16. O banco persiste no volume
+`postgres_data`, e as migrações são aplicadas automaticamente antes de iniciar
+o servidor. Para preparar uma máquina nova sem `.env`, copie `.env.example` para
+`.env`. Gere uma `DJANGO_SECRET_KEY` própria e defina uma senha para
+`POSTGRES_PASSWORD` antes de compartilhar o ambiente.
+O Compose lê esses valores do ambiente ou do arquivo `.env`; não coloque o
+arquivo `.env` no Git.
 
-Ou com Docker Compose:
-
 ```bash
+test -f .env || cp .env.example .env
 docker compose up --build
 ```
 
 A aplicação fica disponível em http://localhost:8000.
+
+Para parar os serviços sem apagar os dados, use `docker compose down`. Para
+apagar também o banco persistido, use `docker compose down -v`.
 
 Para testar o fluxo de leitura no terminal dentro do mesmo ambiente:
 

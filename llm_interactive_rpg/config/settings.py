@@ -35,7 +35,7 @@ if not SECRET_KEY:
     )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().lower() in {
+DEBUG = os.environ.get('DJANGO_DEBUG', '').strip().lower() in {
     '1',
     'true',
     'yes',
@@ -44,16 +44,13 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().lower() in {
 
 _allowed_hosts = [
     host.strip()
-    for host in os.environ.get(
-        'DJANGO_ALLOWED_HOSTS',
-        'localhost,0.0.0.0',
-    ).split(',')
+    for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
     if host.strip()
 ]
 
 if DEBUG:
     _allowed_hosts = list(
-        dict.fromkeys([*_allowed_hosts, 'localhost', '0.0.0.0'])
+        dict.fromkeys([*_allowed_hosts, 'localhost', '127.0.0.1', '0.0.0.0'])
     )
 
 ALLOWED_HOSTS: list[str] = _allowed_hosts
@@ -105,7 +102,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES: dict[str, dict[str, object]] = {
-    'default': database_settings(os.environ.get('DATABASE_URL'), BASE_DIR)
+    'default': database_settings(os.environ.get('DATABASE_URL'), BASE_DIR, os.environ)
 }
 
 
@@ -143,7 +140,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 
 
 # Email
