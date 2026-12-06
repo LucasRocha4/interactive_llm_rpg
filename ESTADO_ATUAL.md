@@ -22,8 +22,9 @@ arquivos oficiais de regras ficam em `llm_interactive_rpg/app/regras/`.
 
 ### Campanhas, personagens, NPCs e itens
 
-- O Django persiste campanhas, personagens, NPCs e itens no banco configurado
-  por `DATABASE_URL` (SQLite local por padrão).
+- O Django persiste campanhas, personagens, NPCs, itens e usuários em
+  PostgreSQL. O Compose usa o serviço `db`; na execução local, `POSTGRES_HOST`
+  aponta para `localhost`.
 - As migrations criam uma campanha padrão com a ficha `bongo_chule`, caso ela
   não exista. O cadastro é feito a partir de
   `llm_interactive_rpg/app/regras/exemplos_de_ficha.json`.

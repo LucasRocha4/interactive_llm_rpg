@@ -1,0 +1,29 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Minhas campanhas{% endblock %}
+{% block content %}
+<h2>Minhas campanhas</h2>
+<p>{{ total }} de {{ limite }} campanhas</p>
+{% for campanha in campanhas %}
+    <article class="campanha">
+        <h3>{{ campanha.nome }}</h3>
+        <p>Criada em {{ campanha.criada_em|date:"d/m/Y H:i" }}</p>
+        <p>Status: {% if campanha.ativa %}Ativa{% else %}Inativa{% endif %}</p>
+        {% if campanha.ficha %}
+            <p>Personagem: {{ campanha.ficha.nome }} — {{ campanha.nome_oficio }}, nível {{ campanha.ficha.nivel }}</p>
+        {% else %}
+            <p>Sem ficha — <a href="{% url 'nova_ficha' %}?campanha={{ campanha.pk }}">Criar ficha</a></p>
+            {% if not campanha.ativa %}<p class="ajuda">Somente campanhas ativas podem receber uma ficha.</p>{% endif %}
+        {% endif %}
+        <p><a href="{% url 'excluir_campanha' campanha.pk %}">Excluir campanha</a></p>
+    </article>
+{% empty %}
+    <p>Você ainda não possui campanhas.</p>
+{% endfor %}
+{% if pode_criar %}
+    <a class="acao-principal" href="{% url 'nova_ficha' %}">Nova campanha</a>
+{% else %}
+    <button type="button" disabled aria-describedby="limite-campanhas">Nova campanha</button>
+    <p id="limite-campanhas" class="ajuda">Para criar outra campanha, é preciso excluir uma.</p>
+{% endif %}
+<p class="link"><a href="{% url 'hub' %}">Voltar ao hub</a></p>
+{% endblock %}

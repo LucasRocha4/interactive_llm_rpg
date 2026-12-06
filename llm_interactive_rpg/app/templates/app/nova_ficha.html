@@ -1,0 +1,21 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Nova ficha{% endblock %}
+{% block content %}
+<h2 id="titulo-ficha">Nova ficha</h2>
+<form method="post" aria-labelledby="titulo-ficha">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <div class="erros" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+    {% for field in form %}
+        <div class="campo">
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.errors %}<div class="erros" role="alert">{{ field.errors }}</div>{% endif %}
+            {% if field.help_text %}<div class="ajuda">{{ field.help_text }}</div>{% endif %}
+        </div>
+    {% endfor %}
+    <button type="submit">Criar ficha</button>
+</form>
+<p class="link"><a href="{% url 'hub' %}">Voltar ao hub</a></p>
+{% endblock %}

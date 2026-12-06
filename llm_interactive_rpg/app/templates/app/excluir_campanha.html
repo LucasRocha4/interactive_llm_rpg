@@ -1,0 +1,12 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Excluir campanha{% endblock %}
+{% block content %}
+<h2 id="titulo-exclusao">Excluir campanha</h2>
+<p>Deseja excluir a campanha <strong>{{ campanha.nome }}</strong>?</p>
+<p>A ficha do personagem, seus equipamentos, inventário e estado, os NPCs e os demais dados da campanha serão apagados permanentemente. O catálogo geral de itens não será apagado.</p>
+<form method="post" aria-labelledby="titulo-exclusao">
+    {% csrf_token %}
+    <button type="submit">Confirmar exclusão</button>
+</form>
+<p class="link"><a href="{% url 'campanhas' %}">Cancelar</a></p>
+{% endblock %}

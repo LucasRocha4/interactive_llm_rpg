@@ -2,29 +2,32 @@
 
 ## PostgreSQL e configuração do banco
 
-O projeto aceita SQLite e PostgreSQL. A função `database_settings` em
-`llm_interactive_rpg/config/database.py` interpreta `DATABASE_URL` com
-`urlsplit` e aceita os esquemas `sqlite`, `postgres` e `postgresql`. No Compose,
-o serviço web também recebe as variáveis separadas do banco e usa o host `db`.
+O projeto usa somente PostgreSQL. A função `database_settings` em
+`llm_interactive_rpg/config/database.py` aceita uma URL PostgreSQL ou as
+variáveis `POSTGRES_*`; a configuração não recorre a SQLite quando faltam
+valores.
 
 O `docker-compose.yml` define os serviços `web` e `db`. Os dados do PostgreSQL
 ficam no volume persistente `postgres_data`. O banco tem healthcheck com
 `pg_isready`, e o serviço web usa `depends_on` com a condição
 `service_healthy`, então aguarda o banco ficar pronto.
 
-No `.env`, configure `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` e uma
-`DATABASE_URL` coerente com esses mesmos valores, por exemplo:
+No `.env`, configure `POSTGRES_HOST`, `POSTGRES_USER`, `POSTGRES_PASSWORD`,
+`POSTGRES_DB` e uma `DATABASE_URL` coerente com esses mesmos valores, por exemplo:
 
 ```dotenv
 POSTGRES_USER=rpg
 POSTGRES_PASSWORD=uma-senha-forte
 POSTGRES_DB=rpg
+POSTGRES_HOST=db
 DATABASE_URL=postgres://rpg:uma-senha-forte@db:5432/rpg
 ```
 
-O usuário, a senha e o nome do banco na URL precisam corresponder aos valores
-`POSTGRES_*`. O host `db` é o nome do serviço PostgreSQL dentro da rede do
-Docker Compose. Use `.env.example` como referência e não versione o `.env`.
+Use `localhost` como `POSTGRES_HOST` ao executar Django fora do Docker; o
+Compose substitui o host por `db` no serviço web. O banco é publicado somente
+em loopback na porta 5432. O usuário, a senha e o nome do banco na URL precisam
+corresponder aos valores `POSTGRES_*`. Use `.env.example` como referência e
+não versione o `.env`.
 
 ## Migrações
 

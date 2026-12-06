@@ -44,6 +44,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .formulario button { width: 100%; min-height: 49px; margin-top: 8px; border: 1px solid rgba(var(--metal-luz-rgb), .56); border-radius: 3px; color: var(--metal-texto); background: linear-gradient(145deg, var(--metal-claro), var(--metal-meio) 55%, var(--metal-escuro)); box-shadow: inset 0 1px rgba(255,255,255,.45), 0 5px 16px rgba(var(--ouro-rgb), .14); cursor: pointer; font-size: .78rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease; }
 .formulario button:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: inset 0 1px rgba(255,255,255,.55), 0 9px 24px rgba(var(--ouro-rgb), .25); }
 .formulario button:active { transform: translateY(1px); }
+.formulario button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.acao-principal {
+  display: block; width: 100%; padding: 15px; border: 1px solid rgba(var(--metal-luz-rgb), .56);
+  border-radius: 3px; color: var(--metal-texto); background: linear-gradient(145deg, var(--metal-claro), var(--metal-meio) 55%, var(--metal-escuro));
+  font-size: .78rem; font-weight: 750; letter-spacing: .1em; text-align: center; text-decoration: none; text-transform: uppercase;
+}
+.campanha { margin: 20px 0; padding: 18px; border: 1px solid var(--borda); border-radius: 3px; background: rgba(var(--noite-rgb), .4); }
+.campanha h3 { margin: 0 0 12px; color: var(--ouro-luz); overflow-wrap: anywhere; }
+.campanha p { margin: 8px 0; line-height: 1.5; }
+.campanha a { color: var(--ouro-luz); }
 .link { margin: 22px 0 0; color: var(--texto-suave); font-size: .85rem; text-align: center; }
 .link a { margin-left: 5px; color: var(--ouro-luz); font-weight: 700; text-decoration-color: rgba(var(--ouro-rgb), .55); text-underline-offset: 3px; }
 .link a:hover { text-decoration-thickness: 2px; }

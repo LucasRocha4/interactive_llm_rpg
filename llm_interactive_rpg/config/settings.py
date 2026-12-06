@@ -102,7 +102,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES: dict[str, dict[str, object]] = {
-    'default': database_settings(os.environ.get('DATABASE_URL'), BASE_DIR, os.environ)
+    'default': database_settings(os.environ.get('DATABASE_URL'), os.environ)
 }
 
 

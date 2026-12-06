@@ -54,6 +54,7 @@ header h1 { color: var(--dourado); font-size: 1.5rem; letter-spacing: 2px; }
 .intro p { line-height: 1.7; margin-bottom: 32px; opacity: .9; }
 .botoes { max-width: 320px; display: flex; flex-direction: column; gap: 16px; }
 .btn { position: relative; overflow: hidden; padding: 16px 24px; border-radius: 8px; cursor: pointer; font: 1.1rem Georgia, 'Times New Roman', serif; transition: transform .2s, box-shadow .2s, background .2s; }
+.botoes a.btn { display: block; text-align: center; text-decoration: none; }
 .btn:hover { transform: translateY(-3px); }
 .btn:focus-visible { outline: 3px solid var(--dourado-claro); outline-offset: 4px; }
 .btn::after { position: absolute; top: 0; left: -75%; width: 50%; height: 100%; content: ''; transform: skewX(-20deg); background: linear-gradient(120deg, transparent, rgba(255,240,180,.45), transparent); pointer-events: none; }

@@ -5,6 +5,8 @@ from django.db import models
 class Campaign(models.Model):
     """Uma campanha de RPG (modo solo: um jogador, um macaco por vez)."""
 
+    LIMITE_POR_USUARIO = 3
+
     dono = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

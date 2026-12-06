@@ -16,6 +16,13 @@ As duas etapas consultam os modelos ativos que suportam `generateContent` e igno
 
 ## Executar localmente
 
+O desenvolvimento local também usa PostgreSQL. Inicie o serviço do banco pelo
+Compose antes do Django; o serviço fica disponível em `localhost:5432`:
+
+```bash
+docker compose up -d db
+```
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -25,9 +32,31 @@ python llm_interactive_rpg/manage.py runserver
 
 Antes de criar contas, aplique as migrações com `python llm_interactive_rpg/manage.py migrate`.
 A página inicial oferece cadastro e login; após entrar, o hub fica disponível em
-`/hub/`. O hub apresenta uma demonstração visual: iniciar ou continuar jornadas e
-convidar amigos ainda não estão conectados ao backend. O cadastro salva nome de
+`/hub/`. Em "Nova Jornada", crie uma ficha em `/fichas/nova/`, vinculando-a a
+uma campanha ativa própria sem ficha ou criando uma campanha. Escolha um kit da
+coluna do ofício; ofícios com itens fixos não precisam de kit. "Continuar Jogo"
+abre a lista de campanhas, mas a partida com a ficha salva e os convites ainda não
+estão conectados ao backend. O cadastro salva nome de
 usuário, email e senha; o campo de gênero do protótipo não é persistido.
+
+Em `/campanhas/`, consulte e exclua suas campanhas. Cada usuário pode ter até
+três campanhas, incluindo as inativas; campanhas existentes acima do limite são
+mantidas, mas novas só podem ser criadas após reduzir o total abaixo do limite.
+A exclusão permanente também remove a ficha e os NPCs associados, sem alterar
+o catálogo geral de itens. Campanhas ativas sem ficha podem receber uma mesmo
+quando o limite foi atingido.
+
+As páginas personalizadas de erros 404 e 500 aparecem quando `DJANGO_DEBUG=False`
+no `.env` e o endereço acessado está em `DJANGO_ALLOWED_HOSTS`. Com debug ativado,
+o Django exibe suas páginas técnicas de erro. Após alterar o `.env`, reinicie o
+servidor; no Docker, recrie o serviço com `docker compose up -d --force-recreate web`.
+Para testá-las, acesse uma rota inexistente ou `/teste-500/`. O `.env.example`
+habilita `DJANGO_SERVE_STATIC_DEV=True` para que o servidor local sirva CSS e
+JavaScript mesmo com debug desativado. Essa opção é exclusivamente para
+desenvolvimento: em produção, desative-a e configure um servidor próprio para os
+arquivos estáticos. O Compose também usa `runserver --insecure` para desenvolvimento.
+Os arquivos estáticos da aplicação e das páginas de erro ficam em
+`llm_interactive_rpg/app/static/`, organizados nos diretórios `app/` e `error/`.
 
 O link "Experimentar partida de demonstração" no hub abre `/jogo/`. Descreva
 uma ação e ative o dado: o Gemini interpreta a ação, o motor executa as regras e

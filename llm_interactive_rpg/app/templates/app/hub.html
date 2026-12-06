@@ -18,6 +18,7 @@
 
   <main class="container">
     <section class="intro" aria-labelledby="titulo-hub">
+      {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
       <h2 id="titulo-hub">Sua história começa aqui</h2>
       <p class="narrador-frase" id="frase"></p>
 
@@ -27,11 +28,11 @@
         <li><strong>Chame seus amigos</strong> para a mesma mesa ou jogue sozinho.</li>
       </ol>
       <div class="botoes">
-        <button class="btn btn-primario" type="button" disabled>Nova Jornada</button>
-        <button class="btn btn-secundario" type="button" disabled>Continuar Jogo</button>
+        <a class="btn btn-primario" href="{% url 'nova_ficha' %}">Nova Jornada</a>
+        <a class="btn btn-secundario" href="{% url 'campanhas' %}">Continuar Jogo</a>
         <button class="btn btn-convite" type="button" disabled>Convidar Amigos</button>
       </div>
-      <p>Essas funcionalidades ainda estão em desenvolvimento.</p>
+      <p>Os convites ainda estão em desenvolvimento.</p>
       <p><a href="{% url 'jogo_demo' %}">Experimentar partida de demonstração</a></p>
       <p><a href="{% url 'home' %}">Voltar ao início</a></p>
     </section>
