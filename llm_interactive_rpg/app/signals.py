@@ -24,7 +24,7 @@ def garantir_campanha_padrao(sender, using, **kwargs):
 
     User = get_user_model()
     dono, _ = User.objects.using(using).get_or_create(
-        username="campanha_demo_sistema",
+        email="campanha_demo_sistema@example.invalid",
         defaults={
             "password": "!",
             "is_superuser": False,

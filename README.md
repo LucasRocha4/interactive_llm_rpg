@@ -36,8 +36,9 @@ A página inicial oferece cadastro e login; após entrar, o hub fica disponível
 uma campanha ativa própria sem ficha ou criando uma campanha. Escolha um kit da
 coluna do ofício; ofícios com itens fixos não precisam de kit. "Continuar Jogo"
 abre a lista de campanhas, mas a partida com a ficha salva e os convites ainda não
-estão conectados ao backend. O cadastro salva nome de
-usuário, email e senha; o campo de gênero do protótipo não é persistido.
+estão conectados ao backend. O cadastro salva e-mail e senha; o campo de gênero
+do protótipo não é persistido. O e-mail também é usado para entrar e é salvo em
+minúsculas; tentativas repetidas de login são temporariamente bloqueadas.
 
 Em `/campanhas/`, consulte e exclua suas campanhas. Cada usuário pode ter até
 três campanhas, incluindo as inativas; campanhas existentes acima do limite são

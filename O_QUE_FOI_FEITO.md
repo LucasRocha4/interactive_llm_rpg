@@ -139,3 +139,78 @@ página.
 - Remova a rota `/teste-500/` e a view `teste_500`.
 - Troque a senha do PostgreSQL por uma senha forte e exclusiva.
 - Não versione o `.env`.
+
+## Autenticação e checagens de inicialização
+
+- O rascunho de `User` e `UserManager` já existia em
+  `llm_interactive_rpg/app/models/auth_user_model.py`, mas não estava ativo. Foi
+  conectado com `AUTH_USER_MODEL = 'app.User'` em `config/settings.py` e
+  exportado por `app/models/__init__.py`. O manager cria usuários e
+  superusuários; o e-mail é único, obrigatório e normalizado em minúsculas.
+- O registro dos modelos do painel foi movido de `app/admin.py` para
+  `config/admin.py`; `config/urls.py` carrega esse registro e publica o painel
+  em `/admin/`.
+- `app/forms.py` usa `get_user_model()` no `RegisterForm`, que pede e-mail e as
+  duas senhas. Mensagens de cadastro não revelam se o e-mail existe. O login em
+  `app/templates/accounts/login.html` aceita e-mail.
+- As senhas usam PBKDF2 e os validadores padrão do Django. As sessões e o CSRF
+  usam cookies seguros fora de modo debug; `app/auth.py` limita tentativas
+  repetidas de login.
+- As migrations antigas foram refeitas: `app/migrations/0001_initial.py`
+  cria o usuário customizado e `0002_popular_catalogo_de_itens.py` repovoa os
+  itens. Foram aplicadas em um PostgreSQL vazio, sem dados a preservar.
+- Já havia uma validação de segredo e configuração PostgreSQL, middleware CSRF,
+  hash padrão do Django e healthcheck `pg_isready` no Compose com `web`
+  aguardando `db` saudável. Não havia validação agregada das variáveis nem
+  teste de conexão no início.
+- Foram adicionadas checagens de `DJANGO_SECRET_KEY` e das credenciais
+  PostgreSQL ou `DATABASE_URL`, além de conexão com timeout de 3 segundos.
+  `config/startup_checks.py` registra sucesso em `info` e falhas em `critical`,
+  sem imprimir valores de segredos. `app/apps.py` as executa ao iniciar;
+  `manage.py check` também verifica a conexão. `app/main.py` registra falhas
+  sem incluir a mensagem potencialmente sensível da exceção.
+- O healthcheck e `depends_on: service_healthy` já existiam em
+  `docker-compose.yml`; foram mantidos. O arquivo `.env` é ignorado pelo Git.
+
+### Arquivos alterados ou criados
+
+`config/settings.py`, `config/startup_checks.py`, `config/admin.py`,
+`config/urls.py`, `app/apps.py`, `app/auth.py`, `app/forms.py`,
+`app/models/auth_user_model.py`, `app/models/__init__.py`, `app/main.py`,
+`app/signals.py`, `app/templates/accounts/login.html`,
+`app/templates/app/hub.html`, migrations do app, `docker-compose.yml`,
+`.env.example`, `README.md`, `app/pipeline/test_gemini_dados_banco.py` e testes
+em `app/tests.py` e `tests/`. `app/admin.py` foi removido após a mudança.
+`config/database.py` não foi alterado.
+
+## Como rodar os testes
+
+Na raiz do projeto, com ambiente e PostgreSQL configurados:
+
+```bash
+python llm_interactive_rpg/manage.py test tests --verbosity 2
+```
+
+Um arquivo ou um teste específico:
+
+```bash
+python llm_interactive_rpg/manage.py test tests.test_startup_checks --verbosity 2
+python llm_interactive_rpg/manage.py test tests.test_startup_checks.TestStartupChecks.test_conexao_postgres_falha_sem_registrar_mensagem_sensivel
+```
+
+No Docker Compose, suba o serviço PostgreSQL antes de executar os testes:
+
+```bash
+docker compose up -d db
+docker compose build web
+docker compose run --rm --no-deps web python llm_interactive_rpg/manage.py test tests --verbosity 2
+```
+
+Testes locais precisam de `DJANGO_SECRET_KEY` e `DATABASE_URL`, ou de
+`POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. No
+Compose, `POSTGRES_HOST` é fornecido pelo serviço; o `.env` precisa de
+`DJANGO_SECRET_KEY`, `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`.
+`GEMINI_API_KEY` só é necessária para habilitar o teste que chama a API real.
+
+A última execução terminou com **71 testes aprovados**; `manage.py check`
+identificou **nenhum problema**.

@@ -15,7 +15,7 @@ from llm_interactive_rpg.app.pipeline.servico_gemini import (
 
 class TestServicoGemini(TestCase):
     def setUp(self):
-        usuario = get_user_model().objects.create_user(username="jogador")
+        usuario = get_user_model().objects.create_user(email="jogador@example.com")
         self.campanha = Campaign.objects.create(
             dono=usuario,
             nome="A Jornada do Rio",

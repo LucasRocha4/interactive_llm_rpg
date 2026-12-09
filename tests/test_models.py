@@ -11,7 +11,7 @@ from llm_interactive_rpg.app.main import main
 class TestModels(TestCase):
     def setUp(self):
         self.usuario = get_user_model().objects.create_user(
-            username="jogador", password="teste-seguro"
+            email="jogador@example.com", password="teste-seguro"
         )
         self.campanha = Campaign.objects.create(dono=self.usuario, nome="A Clareira")
 
@@ -87,7 +87,7 @@ class TestModels(TestCase):
         self.assertIsNone(npc.coracoes)
 
     def test_terminal_prioriza_ficha_da_campanha_propria(self):
-        ficha_demo = Character.objects.get(campanha__dono__username="campanha_demo_sistema")
+        ficha_demo = Character.objects.get(campanha__dono__email="campanha_demo_sistema@example.invalid")
         ficha_propria = Character.objects.create(
             campanha=self.campanha,
             nome="Ficha própria",

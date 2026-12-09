@@ -26,13 +26,12 @@ def popular_itens(apps, schema_editor):
         defaults = {campo: item.get(campo) for campo in campos}
         if defaults["observacoes"] is None:
             defaults["observacoes"] = ""
-        Item.objects.update_or_create(
-            pk=item["id"],
-            defaults=defaults,
-        )
+        Item.objects.update_or_create(pk=item["id"], defaults=defaults)
 
 
 class Migration(migrations.Migration):
     dependencies = [("app", "0001_initial")]
 
-    operations = [migrations.RunPython(popular_itens, migrations.RunPython.noop)]
+    operations = [
+        migrations.RunPython(popular_itens, migrations.RunPython.noop),
+    ]

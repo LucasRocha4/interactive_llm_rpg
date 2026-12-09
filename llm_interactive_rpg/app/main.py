@@ -153,7 +153,10 @@ def main() -> None:
 
         django.setup()
     except Exception as error:
-        logging.error("Falha ao inicializar Django e banco: %s", error)
+        logging.critical(
+            "Falha ao inicializar Django e banco (%s).",
+            type(error).__name__,
+        )
         return
 
     motor = MotorRegras()
@@ -164,13 +167,13 @@ def main() -> None:
 
         fichas_ativas = Character.objects.filter(campanha__ativa=True).select_related("campanha")
         ficha_banco = (
-            fichas_ativas.exclude(campanha__dono__username="campanha_demo_sistema")
+            fichas_ativas.exclude(campanha__dono__email="campanha_demo_sistema@example.invalid")
             .order_by("-pk")
             .first()
         )
         if ficha_banco is None:
             ficha_banco = (
-                fichas_ativas.filter(campanha__dono__username="campanha_demo_sistema")
+                fichas_ativas.filter(campanha__dono__email="campanha_demo_sistema@example.invalid")
                 .order_by("-pk")
                 .first()
             )

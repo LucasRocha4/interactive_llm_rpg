@@ -14,7 +14,7 @@ from app.models import Campaign, Character, NPC
 )
 class TestGeminiComDadosDoBanco(TestCase):
     def test_gemini_interpreta_campanha_personagem_e_npc_salvos(self):
-        usuario = get_user_model().objects.create_user(username="jogador_teste")
+        usuario = get_user_model().objects.create_user(email="jogador_teste@example.com")
         campanha = Campaign.objects.create(
             dono=usuario,
             nome="A Clareira das Bananas",

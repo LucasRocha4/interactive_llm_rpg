@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.views import serve
 from django.core import checks
@@ -128,30 +129,38 @@ class FrontendTests(TransactionTestCase):
     def test_registration_validates_and_saves_email_and_password(self):
         url = reverse('register')
         data = {
-            'username': 'aventureiro',
-            'email': 'aventureiro@example.com',
+            'email': 'AVENTUREIRO@Example.COM',
             'password1': 'UmaSenhaSegura123!',
             'password2': 'diferente',
         }
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context['form'].errors)
-        self.assertFalse(get_user_model().objects.filter(username='aventureiro').exists())
+        self.assertFalse(get_user_model().objects.filter(email='aventureiro@example.com').exists())
 
         data['password2'] = data['password1']
         response = self.client.post(url, data)
         self.assertRedirects(response, reverse('login'))
-        user = get_user_model().objects.get(username='aventureiro')
-        self.assertEqual(user.email, data['email'])
+        user = get_user_model().objects.get(email='aventureiro@example.com')
+        self.assertEqual(user.email, 'aventureiro@example.com')
         self.assertTrue(user.check_password(data['password1']))
 
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 200)
-        self.assertIn('username', response.context['form'].errors)
+        self.assertIn('email', response.context['form'].errors)
+        self.assertNotContains(response, 'already exists')
+
+    def test_email_is_the_only_identifier_and_is_normalized(self):
+        user = get_user_model().objects.create_user(
+            email='  Person@Example.COM  ', password='UmaSenhaSegura123!'
+        )
+        self.assertEqual(user.email, 'person@example.com')
+        self.assertIsNone(user.username)
+        self.assertIn('pbkdf2_sha256$', user.password)
 
     def test_login_next_hub_and_logout(self):
         user = get_user_model().objects.create_user(
-            username='jogador', password='SenhaSegura123!',
+            email='Jogador@Example.com', password='SenhaSegura123!',
         )
         hub = reverse('hub')
         login = reverse('login')
@@ -160,16 +169,16 @@ class FrontendTests(TransactionTestCase):
         self.assertContains(response, f'name="next" value="{hub}"')
 
         response = self.client.post(login, {
-            'username': user.username, 'password': 'incorreta', 'next': hub,
+            'username': user.email, 'password': 'incorreta', 'next': hub,
         })
         self.assertContains(response, 'Usuário ou senha inválidos')
 
         response = self.client.post(login, {
-            'username': user.username, 'password': 'SenhaSegura123!', 'next': hub,
+            'username': user.email.upper(), 'password': 'SenhaSegura123!', 'next': hub,
         })
         self.assertRedirects(response, hub)
         response = self.client.get(hub)
-        self.assertContains(response, user.username)
+        self.assertContains(response, user.email)
         self.assertContains(response, '/static/app/js/hub.js')
         self.assertContains(response, 'ainda estão em desenvolvimento')
         self.assertRedirects(self.client.post(reverse('logout')), login)
@@ -177,10 +186,10 @@ class FrontendTests(TransactionTestCase):
 
     def test_login_rejects_external_next_and_forms_require_csrf(self):
         get_user_model().objects.create_user(
-            username='jogador', password='SenhaSegura123!',
+            email='jogador@example.com', password='SenhaSegura123!',
         )
         response = self.client.post(reverse('login'), {
-            'username': 'jogador',
+            'username': 'jogador@example.com',
             'password': 'SenhaSegura123!',
             'next': 'https://example.com/',
         })
@@ -189,6 +198,15 @@ class FrontendTests(TransactionTestCase):
         client = Client(enforce_csrf_checks=True)
         for name in ('login', 'register'):
             self.assertEqual(client.post(reverse(name), {}).status_code, 403)
+
+    def test_login_temporarily_blocks_repeated_failures(self):
+        cache.clear()
+        url = reverse('login')
+        data = {'username': 'alvo@example.com', 'password': 'senha-incorreta'}
+        for _ in range(4):
+            self.assertEqual(self.client.post(url, data).status_code, 200)
+        self.assertEqual(self.client.post(url, data).status_code, 429)
+        cache.clear()
 
     def test_home_order_and_demo_navigation(self):
         response = self.client.get(reverse('home'))
@@ -201,7 +219,7 @@ class FrontendTests(TransactionTestCase):
         self.assertNotContains(response, 'amigos')
         self.assertContains(response, f'"paginaCadastro": "{reverse("register")}"')
 
-        user = get_user_model().objects.create_user(username='jogador', password='Senha123!')
+        user = get_user_model().objects.create_user(email='jogador@example.com', password='Senha123!')
         self.client.force_login(user)
         self.assertContains(self.client.get(reverse('home')), f'"paginaCadastro": "{reverse("hub")}"')
         self.assertContains(self.client.get(reverse('hub')), reverse('jogo_demo'))
@@ -214,7 +232,7 @@ class FrontendTests(TransactionTestCase):
             self.client.get(reverse('jogo_demo')),
             f'{reverse("login")}?next={reverse("jogo_demo")}',
         )
-        user = get_user_model().objects.create_user(username='jogador', password='Senha123!')
+        user = get_user_model().objects.create_user(email='jogador@example.com', password='Senha123!')
         client = Client(enforce_csrf_checks=True)
         client.force_login(user)
         self.assertEqual(client.post(reverse('turno_demo'), {'acao': 'atacar'}).status_code, 403)
@@ -224,7 +242,7 @@ class FrontendTests(TransactionTestCase):
     def test_demo_uses_engine_roll_for_narration_and_session(self):
         from .pipeline.schemas import IntentJogador
 
-        user = get_user_model().objects.create_user(username='jogador', password='Senha123!')
+        user = get_user_model().objects.create_user(email='jogador@example.com', password='Senha123!')
         self.client.force_login(user)
         intent = IntentJogador(
             intencao='atacar', acao_id='golpear', equipamento_id='machado_de_pedra',
@@ -248,7 +266,7 @@ class FrontendTests(TransactionTestCase):
     def test_demo_no_roll_validation_and_parser_failure(self):
         from .pipeline.schemas import IntentJogador
 
-        user = get_user_model().objects.create_user(username='jogador', password='Senha123!')
+        user = get_user_model().objects.create_user(email='jogador@example.com', password='Senha123!')
         self.client.force_login(user)
         for texto in (' ', 'x' * 501):
             self.assertEqual(self.client.post(reverse('turno_demo'), {'acao': texto}).status_code, 400)
@@ -272,14 +290,14 @@ class FrontendTests(TransactionTestCase):
         self.assertEqual(self.client.session['jogo_demo'], estado)
 
         outro = Client()
-        outro.force_login(get_user_model().objects.create_user(username='outro', password='Senha123!'))
+        outro.force_login(get_user_model().objects.create_user(email='outro@example.com', password='Senha123!'))
         self.assertNotIn('jogo_demo', outro.session)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
 class CriacaoFichaTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='jogador')
+        self.user = get_user_model().objects.create_user(email='jogador@example.com')
         self.client.force_login(self.user)
         self.url = reverse('nova_ficha')
         self.dados = {
@@ -318,7 +336,7 @@ class CriacaoFichaTests(TestCase):
                 self.assertFalse(Campaign.objects.filter(dono=self.user).exists())
 
     def test_campanha_de_outro_usuario_e_recusada(self):
-        outro = get_user_model().objects.create_user(username='outro')
+        outro = get_user_model().objects.create_user(email='outro@example.com')
         campanha = Campaign.objects.create(dono=outro, nome='Alheia')
         response = self.client.post(self.url, {
             **self.dados, 'nome_campanha': '', 'campanha': campanha.pk,
@@ -419,8 +437,8 @@ class CriacaoFichaTests(TestCase):
 @override_settings(ALLOWED_HOSTS=['testserver'])
 class CampanhasTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='jogador')
-        self.outro = get_user_model().objects.create_user(username='outro')
+        self.user = get_user_model().objects.create_user(email='jogador@example.com')
+        self.outro = get_user_model().objects.create_user(email='outro@example.com')
         self.client.force_login(self.user)
         self.url = reverse('campanhas')
         self.dados = {
@@ -542,7 +560,7 @@ class CampanhasTests(TestCase):
 @override_settings(ALLOWED_HOSTS=['testserver'])
 class CampanhasConcorrenciaTests(TransactionTestCase):
     def test_post_com_csrf_persiste_campanha_e_personagem(self):
-        user = get_user_model().objects.create_user(username='persistencia')
+        user = get_user_model().objects.create_user(email='persistencia@example.com')
         client = Client(enforce_csrf_checks=True)
         client.force_login(user)
         url = reverse('nova_ficha')
@@ -563,7 +581,7 @@ class CampanhasConcorrenciaTests(TransactionTestCase):
 
     @skipUnlessDBFeature('has_select_for_update')
     def test_criacoes_simultaneas_respeitam_limite(self):
-        user = get_user_model().objects.create_user(username='concorrente')
+        user = get_user_model().objects.create_user(email='concorrente@example.com')
         for i in range(2):
             Campaign.objects.create(dono=user, nome=f'Existente {i}')
         barreira = Barrier(2)

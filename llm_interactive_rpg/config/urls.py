@@ -19,17 +19,19 @@ from re import escape
 
 from django.conf import settings
 from django.contrib import admin
-from django.contrib.auth import views as auth_views
 from django.contrib.staticfiles.views import serve as serve_static
 from django.urls import path, include, re_path
 from django.views import defaults
 from app import views
+from app.auth import EmailLoginView
+from app.forms import EmailAuthenticationForm
+import config.admin  # noqa: F401 — registra os modelos no painel administrativo
 
 handler404 = partial(defaults.page_not_found, template_name='error/404.html')
 handler500 = partial(defaults.server_error, template_name='error/500.html')
 
 urlpatterns = [
-    path('guilu/', admin.site.urls),
+    path('admin/', admin.site.urls),
     path('', views.home, name='home'),
     path('hub/', views.hub, name='hub'),
     path('campanhas/', views.campanhas, name='campanhas'),
@@ -38,8 +40,9 @@ urlpatterns = [
     path('jogo/', views.jogo_demo, name='jogo_demo'),
     path('jogo/turno/', views.turno_demo, name='turno_demo'),
     path('teste-500/', views.teste_500, name='teste_500'),
-    path('contas/login/', auth_views.LoginView.as_view(
+    path('contas/login/', EmailLoginView.as_view(
         template_name='accounts/login.html',
+        authentication_form=EmailAuthenticationForm,
     ), name='login'),
     path('contas/cadastro/', views.register, name='register'),
     path('contas/', include('django.contrib.auth.urls')),

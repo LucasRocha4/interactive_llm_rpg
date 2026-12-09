@@ -1,17 +1,32 @@
 from django import forms
-from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth.models import User
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 
 from .models import Campaign
 from .models.catalogos import carregar_catalogo, registros_por_id
 
 
 class RegisterForm(UserCreationForm):
-    email = forms.EmailField(label='Email')
+    email = forms.EmailField(label='E-mail')
 
     class Meta(UserCreationForm.Meta):
-        model = User
-        fields = ('username', 'email')
+        model = get_user_model()
+        fields = ('email',)
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if get_user_model().objects.filter(email__iexact=email).exists():
+            raise ValidationError('Não foi possível criar a conta com esses dados.')
+        return email
+
+
+class EmailAuthenticationForm(AuthenticationForm):
+    def clean(self):
+        email = self.cleaned_data.get('username')
+        if email:
+            self.cleaned_data['username'] = email.strip().lower()
+        return super().clean()
 
 
 class CharacterForm(forms.Form):
