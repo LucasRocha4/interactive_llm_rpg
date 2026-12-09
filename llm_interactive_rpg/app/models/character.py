@@ -7,6 +7,7 @@ from .catalogos import carregar_catalogo, registros_por_id, validar_id
 
 _ATRIBUTOS_JSON = {item["id"] for item in carregar_catalogo("atributos")}
 _REGRAS_GERAIS = {item["id"]: item for item in carregar_catalogo("regras_gerais")}
+_DEFEITOS = {item["id"]: item for item in carregar_catalogo("defeitos")}
 ATRIBUTOS = tuple(sorted(_ATRIBUTOS_JSON))
 ATRIBUTO_MAXIMO = _REGRAS_GERAIS["evolucao"]["valores"]["maximo"]
 INFECCAO_MAXIMA = _REGRAS_GERAIS["infeccao"]["valores"]["maximo"]
@@ -122,10 +123,19 @@ class Character(models.Model):
         self._validar_medidor("coracoes", self.coracoes, erros)
         self._validar_medidor("infeccao", self.infeccao, erros, maximo_regra=INFECCAO_MAXIMA)
 
-        if self._state.adding and self.defeito_id == "mutacao_da_praga":
+        defeito = _DEFEITOS.get(self.defeito_id)
+        infeccao_inicial_defeito = (
+            defeito["efeitos_mecanicos"].get("infeccao_inicial", 0)
+            if defeito is not None
+            else 0
+        )
+        if self._state.adding and infeccao_inicial_defeito:
             atual = self.infeccao.get("atual", 0) if isinstance(self.infeccao, dict) else 0
             if atual == 0:
-                self.infeccao = {"atual": 1, "maximo": INFECCAO_MAXIMA}
+                self.infeccao = {
+                    "atual": infeccao_inicial_defeito,
+                    "maximo": INFECCAO_MAXIMA,
+                }
 
         if not isinstance(self.equipamentos, list):
             erros["equipamentos"] = "Informe uma lista de IDs de equipamentos."

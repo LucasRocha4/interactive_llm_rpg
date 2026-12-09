@@ -42,6 +42,7 @@ class MotorRegras:
         self.dificuldades = {x["id"]: x["valor"] for x in self._carregar("dificuldades")}
         self.regras = {x["id"]: x for x in self._carregar("regras_gerais")}
         self.equipamentos = {x["id"]: x for x in self._carregar("equipamentos")}
+        self.defeitos = {x["id"]: x for x in self._carregar("defeitos")}
         self.acoes = {x["id"]: x for x in self._carregar("acoes")}
         self.tecnicas = {x["id"]: x for x in self._carregar("tecnicas")}
         self.efeitos = {x["id"]: x for x in self._carregar("efeitos")}

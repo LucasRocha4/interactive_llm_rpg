@@ -32,6 +32,16 @@ class TestFichaPadrao(unittest.TestCase):
         self.assertEqual(personagem["tecnicas_disponiveis"], ["lutador_n1_bater_no_peito"])
         self.assertFalse(any(npc["id"] == "bongo" for npc in criar_cena_atual(personagem)["npcs"]))
 
+    def test_aplica_infeccao_inicial_do_defeito_na_ficha_simulada(self):
+        ficha = dict(self.ficha, escolhas=dict(self.ficha["escolhas"], defeito_id="mutacao_da_praga"))
+        with tempfile.TemporaryDirectory() as diretorio:
+            caminho = Path(diretorio) / "exemplos_de_ficha.json"
+            caminho.write_text(json.dumps([ficha]), encoding="utf-8")
+            with patch("llm_interactive_rpg.app.main.REGRAS_ROOT", Path(diretorio)):
+                personagem = personagem_simulado(self.motor)
+
+        self.assertEqual(personagem["infeccao"], {"atual": 1, "maximo": 5})
+
     def test_le_fonte_e_reinicia_estado_a_cada_chamada(self):
         ficha = dict(self.ficha, nome="Ficha modificada")
         ficha["atributos_calculados"] = dict(ficha["atributos_calculados"], garra=2)

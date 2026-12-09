@@ -51,6 +51,10 @@ def personagem_simulado(motor: MotorRegras | None = None) -> dict[str, object]:
     escolhas = ficha["escolhas"]
     coracoes = motor.regras["coracoes"]["valores"]["iniciais"]
     infeccao = motor.regras["infeccao"]["valores"]
+    efeito_infeccao = motor.defeitos[escolhas["defeito_id"]]["efeitos_mecanicos"].get(
+        "infeccao_inicial", infeccao["minimo"]
+    )
+    infeccao_inicial = max(infeccao["minimo"], efeito_infeccao)
     tecnicas = [
         tecnica["id"]
         for tecnica in motor.tecnicas.values()
@@ -66,7 +70,7 @@ def personagem_simulado(motor: MotorRegras | None = None) -> dict[str, object]:
         "defeito_id": escolhas["defeito_id"],
         "atributos": dict(ficha["atributos_calculados"]),
         "coracoes": {"atual": coracoes, "maximo": coracoes},
-        "infeccao": {"atual": infeccao["minimo"], "maximo": infeccao["maximo"]},
+        "infeccao": {"atual": infeccao_inicial, "maximo": infeccao["maximo"]},
         "defesa": ficha["defesa"],
         "equipamentos": [escolhas["equipamento_id"]],
         "inventario": {"pedra": 0, "banana_curativa": 0},
