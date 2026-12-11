@@ -49,16 +49,18 @@ migração correspondentes.
 
 ## Páginas 404 e 500
 
-- Templates: `llm_interactive_rpg/templates/404.html` e `500.html`.
-- CSS: `llm_interactive_rpg/static/css/404.css` e `500.css`.
-- JavaScript: `llm_interactive_rpg/static/js/404.js` e `500.js`.
-- `TEMPLATES[0]['DIRS']` aponta para a pasta `templates`; `STATICFILES_DIRS`
-  aponta para `static`.
+- Templates: `llm_interactive_rpg/app/templates/error/404.html` e
+  `500.html`.
+- CSS: `llm_interactive_rpg/app/static/error/css/404.css` e `500.css`.
+- JavaScript: `llm_interactive_rpg/app/static/error/js/404.js` e `500.js`.
+- Os templates e arquivos estáticos são encontrados pelos carregadores de
+  templates e arquivos estáticos da própria aplicação Django; não há
+  `STATICFILES_DIRS` configurado.
 
-Com `DEBUG=False`, o Django escolhe `404.html` e `500.html` automaticamente.
-O handler 404 padrão fornece `request_path`; não foi necessário criar um
-`handler404` próprio. A rota temporária `/teste-500/` levanta uma exceção para
-exibir a página 500. Remova a rota e a view `teste_500` depois do teste.
+Com `DEBUG=False`, `config/urls.py` registra handlers próprios para 404 e 500,
+usando `django.views.defaults.page_not_found` e `server_error` com os templates
+acima. O handler 404 fornece `request_path`. A rota `/teste-500/` e a view
+`teste_500` geram uma exceção para exibir a página 500.
 
 As duas páginas compartilham a paleta vinho, dourado e creme do site, a fonte
 Georgia, mapa, textura, vinheta, brasas, moldura dupla, cantos e um único botão
