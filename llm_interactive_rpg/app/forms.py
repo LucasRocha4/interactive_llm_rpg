@@ -1,3 +1,5 @@
+import json
+
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth import get_user_model
@@ -57,10 +59,22 @@ class CharacterForm(forms.Form):
             self.fields[campo].choices = [('', 'Selecione uma opção')] + [
                 (item['id'], item['nome']) for item in carregar_catalogo(catalogo)
             ]
+        self.fields['oficio_id'].widget.attrs['data-kit-oficios'] = json.dumps({
+            oficio['id']: {
+                'coluna': oficio['equipamento_inicial'].get('coluna'),
+                'fixo': 'itens' in oficio['equipamento_inicial'],
+            }
+            for oficio in carregar_catalogo('oficios')
+        })
+        kits = carregar_catalogo('kits')
         self.fields['kit'].widget.choices = [('', 'Selecione um kit')] + [
             (kit['id'], f"{kit['coluna'].capitalize()} — {kit['texto_original']}")
-            for kit in carregar_catalogo('kits')
+            for kit in kits
         ]
+        self.fields['kit'].widget.attrs.update({
+            'data-kit-colunas': json.dumps({kit['id']: kit['coluna'] for kit in kits}),
+            'disabled': True,
+        })
 
     def clean(self):
         dados = super().clean()

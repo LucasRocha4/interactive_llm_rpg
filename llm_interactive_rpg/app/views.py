@@ -113,7 +113,7 @@ def nova_ficha(request):
             return render(request, 'app/banco_ocupado.html', status=503)
         if not form.errors:
             messages.success(request, 'Ficha criada com sucesso!')
-            return redirect('hub')
+            return redirect('campanhas')
     return render(request, 'app/nova_ficha.html', {'form': form})
 
 

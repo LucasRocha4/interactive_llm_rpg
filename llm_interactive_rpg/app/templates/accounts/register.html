@@ -1,5 +1,11 @@
 {% extends 'accounts/base.html' %}
 {% load static %}
+{% block body_class %}auth-com-video{% endblock %}
+{% block background_media %}
+<video class="video-fundo" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" poster="{% static 'app/images/auth-background.png' %}">
+    <source src="{% static 'app/videos/9FFpe.mp4' %}" type="video/mp4">
+</video>
+{% endblock %}
 {% block title %}Cadastro{% endblock %}
 {% block content %}
 <h2 id="titulo-cadastro">Cadastro</h2>
@@ -11,7 +17,14 @@
     {% for field in form %}
         <div class="campo">
             {{ field.label_tag }}
-            {{ field }}
+            {% if field.name == 'password1' or field.name == 'password2' %}
+                <div class="senha-controle">
+                    {{ field }}
+                    <button class="senha-alternar" type="button" data-alternar-senha="{{ field.id_for_label }}" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+                </div>
+            {% else %}
+                {{ field }}
+            {% endif %}
             {% if field.errors %}<div class="erros" role="alert">{{ field.errors }}</div>{% endif %}
             {% if field.help_text %}<div class="ajuda">{{ field.help_text }}</div>{% endif %}
         </div>

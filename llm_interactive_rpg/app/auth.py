@@ -1,49 +1,48 @@
 from hashlib import sha256
 
+from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.core.cache import cache
 from django.shortcuts import render
 
 
-MAX_LOGIN_ATTEMPTS = 5
-LOGIN_LOCKOUT_SECONDS = 15 * 60
-
-
 class EmailLoginView(auth_views.LoginView):
-    """Aplica limite temporário de tentativas por IP e endereço informado."""
+    """Limita os envios do login por IP e endereço informado."""
 
     def _rate_limit_key(self):
         email = self.request.POST.get("username", "").strip().lower()
         address = self.request.META.get("REMOTE_ADDR", "")
         digest = sha256(f"{address}:{email}".encode("utf-8")).hexdigest()
-        return f"login-failures:{digest}"
+        return f"login-rate-limit:{digest}"
 
     def post(self, request, *args, **kwargs):
         self.request = request
         self._login_key = self._rate_limit_key()
-        if cache.get(self._login_key, 0) >= MAX_LOGIN_ATTEMPTS:
-            form = self.get_form()
-            form.add_error(None, "Muitas tentativas. Aguarde 15 minutos e tente novamente.")
-            return render(
-                request,
-                self.template_name,
-                self.get_context_data(form=form),
-                status=429,
-            )
-        return super().post(request, *args, **kwargs)
+        if cache.get(self._login_key, 0) >= settings.LOGIN_MAX_ATTEMPTS:
+            return self._rate_limited_response(request)
 
-    def form_invalid(self, form):
         try:
             attempts = cache.incr(self._login_key)
         except ValueError:
-            cache.set(self._login_key, 1, timeout=LOGIN_LOCKOUT_SECONDS)
+            cache.set(
+                self._login_key,
+                1,
+                timeout=settings.LOGIN_LOCKOUT_MINUTES * 60,
+            )
             attempts = 1
-        if attempts >= MAX_LOGIN_ATTEMPTS:
-            response = super().form_invalid(form)
-            response.status_code = 429
-            return response
-        return super().form_invalid(form)
+        if attempts > settings.LOGIN_MAX_ATTEMPTS:
+            return self._rate_limited_response(request)
+        return super().post(request, *args, **kwargs)
 
-    def form_valid(self, form):
-        cache.delete(self._login_key)
-        return super().form_valid(form)
+    def _rate_limited_response(self, request):
+        form = self.get_form()
+        form.add_error(
+            None,
+            f"Muitas tentativas. Aguarde {settings.LOGIN_LOCKOUT_MINUTES} minutos e tente novamente.",
+        )
+        return render(
+            request,
+            self.template_name,
+            self.get_context_data(form=form),
+            status=429,
+        )

@@ -1,5 +1,11 @@
 {% extends 'accounts/base.html' %}
 {% load static %}
+{% block body_class %}auth-com-video{% endblock %}
+{% block background_media %}
+<video class="video-fundo" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" poster="{% static 'app/images/auth-background.png' %}">
+    <source src="{% static 'app/videos/9FFpe.mp4' %}" type="video/mp4">
+</video>
+{% endblock %}
 {% block title %}Entrar{% endblock %}
 {% block content %}
 <h2 id="titulo-login">Entrar</h2>
@@ -14,7 +20,10 @@
     </div>
     <div class="campo">
         <label for="id_password">Senha</label>
-        <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+        <div class="senha-controle">
+            <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+            <button class="senha-alternar" type="button" data-alternar-senha="id_password" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+        </div>
     </div>
     <input type="hidden" name="next" value="{{ next }}">
     <button type="submit">Entrar</button>

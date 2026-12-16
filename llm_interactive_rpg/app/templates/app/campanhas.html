@@ -1,10 +1,18 @@
 {% extends 'accounts/base.html' %}
+{% load static %}
 {% block title %}Minhas campanhas{% endblock %}
+{% block extra_scripts %}<script src="{% static 'app/js/campanhas.js' %}" defer></script>{% endblock %}
 {% block content %}
 <h2>Minhas campanhas</h2>
 <p>{{ total }} de {{ limite }} campanhas</p>
+<fieldset class="campanhas-selecao">
+    <legend class="campanhas-legenda">Selecione uma campanha</legend>
 {% for campanha in campanhas %}
-    <article class="campanha">
+    <article class="campanha" data-campanha-card>
+        <div class="campanha-escolha">
+            <input type="radio" id="campanha-{{ campanha.pk }}" name="campanha-selecionada" value="{{ campanha.pk }}">
+            <label for="campanha-{{ campanha.pk }}">Selecionar campanha</label>
+        </div>
         <h3>{{ campanha.nome }}</h3>
         <p>Criada em {{ campanha.criada_em|date:"d/m/Y H:i" }}</p>
         <p>Status: {% if campanha.ativa %}Ativa{% else %}Inativa{% endif %}</p>
@@ -19,6 +27,11 @@
 {% empty %}
     <p>Você ainda não possui campanhas.</p>
 {% endfor %}
+</fieldset>
+{% if campanhas %}
+    <button class="acao-principal comecar-jogo" type="button" disabled aria-describedby="comecar-jogo-ajuda">Começar jogo</button>
+    <p id="comecar-jogo-ajuda" class="ajuda">A seleção fica marcada; iniciar a campanha estará disponível em uma próxima etapa.</p>
+{% endif %}
 {% if pode_criar %}
     <a class="acao-principal" href="{% url 'nova_ficha' %}">Nova campanha</a>
 {% else %}

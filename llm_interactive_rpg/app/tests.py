@@ -156,7 +156,7 @@ class FrontendTests(TransactionTestCase):
         )
         self.assertEqual(user.email, 'person@example.com')
         self.assertIsNone(user.username)
-        self.assertIn('pbkdf2_sha256$', user.password)
+        self.assertTrue(user.password.startswith('argon2$'))
 
     def test_login_next_hub_and_logout(self):
         user = get_user_model().objects.create_user(
@@ -203,9 +203,21 @@ class FrontendTests(TransactionTestCase):
         cache.clear()
         url = reverse('login')
         data = {'username': 'alvo@example.com', 'password': 'senha-incorreta'}
-        for _ in range(4):
+        for _ in range(5):
             self.assertEqual(self.client.post(url, data).status_code, 200)
         self.assertEqual(self.client.post(url, data).status_code, 429)
+        cache.clear()
+
+    def test_login_limit_uses_settings_configuration(self):
+        cache.clear()
+        with self.settings(LOGIN_MAX_ATTEMPTS=1):
+            data = {
+                'username': 'alvo@example.com',
+                'password': 'senha-incorreta',
+            }
+            self.assertEqual(self.client.post(reverse('login'), data).status_code, 200)
+            response = self.client.post(reverse('login'), data)
+        self.assertEqual(response.status_code, 429)
         cache.clear()
 
     def test_home_order_and_demo_navigation(self):

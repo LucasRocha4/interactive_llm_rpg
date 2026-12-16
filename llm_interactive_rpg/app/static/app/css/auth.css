@@ -18,6 +18,28 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   width: min(100%, 1040px); position: relative; z-index: 1; display: grid;
   grid-template-columns: 1fr 1fr; min-height: 650px; isolation: isolate;
 }
+.video-fundo {
+  position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center; pointer-events: none;
+}
+body.auth-com-video { background: var(--noite); }
+body.auth-com-video::after {
+  content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(var(--noite-rgb), .38) 0%, rgba(var(--noite-rgb), .12) 42%, rgba(var(--noite-rgb), .56) 100%),
+    linear-gradient(180deg, rgba(var(--noite-rgb), .58) 0%, rgba(var(--noite-rgb), .08) 42%, rgba(var(--noite-rgb), .7) 100%);
+}
+body.auth-com-video .container {
+  width: min(100%, 1040px); min-height: 650px; z-index: 2;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+}
+body.auth-com-video .container::before { content: none; display: none; background: none; }
+body.auth-com-video .banner { display: block; min-height: 0; background: none; -webkit-mask-image: none; mask-image: none; }
+body.auth-com-video .formulario {
+  position: relative; z-index: 1;
+  border: 0; border-radius: 0; background: transparent; backdrop-filter: none;
+  box-shadow: none;
+}
 .container::before {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
@@ -38,6 +60,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   font: inherit; font-size: .9rem; transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
 }
 .campo input::placeholder { color: color-mix(in srgb, var(--texto-suave) 68%, transparent); }
+.senha-controle { position: relative; }
+.senha-controle input { padding-right: 94px; }
+.formulario .senha-alternar { width: auto; min-height: 34px; position: absolute; top: 7px; right: 8px; margin: 0; padding: 0 10px; border: 1px solid rgba(var(--ouro-rgb), .42); border-radius: 3px; color: var(--ouro-luz); background: rgba(var(--noite-rgb), .78); box-shadow: none; cursor: pointer; font-size: .7rem; font-weight: 650; letter-spacing: .035em; text-transform: none; }
+.formulario .senha-alternar:hover { transform: none; filter: brightness(1.12); box-shadow: none; }
+.formulario .senha-alternar:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 .campo input:focus, .campo select:focus { border-color: var(--ouro); outline: none; background: rgba(var(--noite-rgb), .62); box-shadow: 0 0 0 3px rgba(var(--ouro-rgb), .13); }
 .campo select { appearance: none; padding-right: 40px; background-image: linear-gradient(45deg, transparent 50%, var(--ouro-luz) 50%), linear-gradient(135deg, var(--ouro-luz) 50%, transparent 50%); background-position: calc(100% - 18px) 20px, calc(100% - 13px) 20px; background-repeat: no-repeat; background-size: 5px 5px, 5px 5px; }
 .campo select option { color: var(--creme); background: var(--noite); }
@@ -51,9 +78,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   font-size: .78rem; font-weight: 750; letter-spacing: .1em; text-align: center; text-decoration: none; text-transform: uppercase;
 }
 .campanha { margin: 20px 0; padding: 18px; border: 1px solid var(--borda); border-radius: 3px; background: rgba(var(--noite-rgb), .4); }
+.campanhas-selecao { min-width: 0; margin: 0; padding: 0; border: 0; }
+.campanhas-legenda { margin-bottom: 8px; color: var(--rosa); font-size: .78rem; font-weight: 650; letter-spacing: .045em; }
+.campanha-escolha { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+.campanha-escolha input { width: 18px; height: 18px; margin: 0; accent-color: var(--ouro-luz); cursor: pointer; }
+.campanha-escolha label { margin: 0; color: var(--texto-suave); cursor: pointer; font-size: .78rem; }
+.campanha[data-selecionada="true"] { border-color: var(--ouro-luz); background: linear-gradient(125deg, rgba(var(--ouro-rgb), .13), rgba(var(--noite-rgb), .54)); box-shadow: 0 0 0 1px rgba(var(--ouro-rgb), .28), 0 8px 22px rgba(0, 0, 0, .18); }
+.campanha:focus-within { outline: 2px solid rgba(var(--ouro-rgb), .55); outline-offset: 3px; }
 .campanha h3 { margin: 0 0 12px; color: var(--ouro-luz); overflow-wrap: anywhere; }
 .campanha p { margin: 8px 0; line-height: 1.5; }
 .campanha a { color: var(--ouro-luz); }
+.comecar-jogo { margin: 10px 0 0 !important; }
 .link { margin: 22px 0 0; color: var(--texto-suave); font-size: .85rem; text-align: center; }
 .link a { margin-left: 5px; color: var(--ouro-luz); font-weight: 700; text-decoration-color: rgba(var(--ouro-rgb), .55); text-underline-offset: 3px; }
 .link a:hover { text-decoration-thickness: 2px; }
@@ -63,6 +98,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   body { padding: 24px 18px; }
   .container { max-width: 560px; min-height: 0; grid-template-columns: 1fr; }
   .container::before { display: none; }
+  body.auth-com-video .container { width: min(100%, 560px); min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  body.auth-com-video .banner { display: none; }
   .banner {
     min-height: 240px;
     background: url('../images/auth-background.png') center / cover no-repeat;
@@ -70,6 +107,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     mask-image: radial-gradient(ellipse 50% 65% at 50% 35%, #000 30%, transparent 100%);
   }
   .formulario { padding: 10px 32px 35px; }
+  body.auth-com-video .formulario { padding: 32px; }
   .formulario h2 { margin-bottom: 23px; }
 }
 @media (max-width: 400px) {
