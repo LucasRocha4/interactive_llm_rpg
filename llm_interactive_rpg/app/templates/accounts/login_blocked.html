@@ -1,0 +1,12 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Acesso temporariamente bloqueado{% endblock %}
+{% block body_class %}auth-com-video{% endblock %}
+{% block content %}
+<section class="bloqueio-login" aria-labelledby="titulo-bloqueio">
+    <h2 id="titulo-bloqueio">Acesso temporariamente bloqueado</h2>
+    <p>Detectamos tentativas demais de entrar a partir deste endereço. Aguarde antes de tentar novamente.</p>
+    <strong class="bloqueio-contagem" data-retry-countdown data-seconds="{{ retry_after }}">{{ retry_after }}</strong>
+    <p data-retry-message>segundos restantes</p>
+    <a class="acao-principal" data-login-retry-link href="{% url 'login' %}" aria-disabled="true">Aguarde para tentar novamente</a>
+</section>
+{% endblock %}

@@ -12,6 +12,8 @@ Gere uma chave secreta com `python3 -c "import secrets; print(secrets.token_urls
 
 Obtenha uma chave da Gemini API e configure `GEMINI_API_KEY` no mesmo arquivo. Opcionalmente, use `GEMINI_PARSER_MODEL` e `GEMINI_NARRATOR_MODEL` para escolher, respectivamente, os modelos da interpretação e da narração; ambos usam `gemini-3.5-flash-lite` quando omitidos.
 
+O login exige Cloudflare Turnstile após três falhas consecutivas para o mesmo e-mail e IP. Configure `TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY` no `.env`; a chave secreta só é usada no servidor. O contador expira após `LOGIN_FAILURE_WINDOW_SECONDS` (900 segundos por padrão). O limite por IP é configurado por `LOGIN_RATE_LIMIT_ATTEMPTS`, `LOGIN_RATE_LIMIT_WINDOW_SECONDS` e `LOGIN_RATE_LIMIT_BLOCK_SECONDS`. Para testar localmente, use as chaves de teste oficiais do Turnstile: site key `1x00000000000000000000AA` e secret key `1x0000000000000000000000000000000AA`; substitua-as por chaves próprias antes de publicar.
+
 As duas etapas consultam os modelos ativos que suportam `generateContent` e ignoram variantes de imagem, preview e modelos não Gemini. Em falhas transitórias (indisponibilidade, limite de requisições ou erro temporário), o pipeline avança para outro modelo de texto ativo. Após o modelo principal, o parser prioriza os modelos mais econômicos: `flash-lite`, depois `flash` e, por fim, `pro` ou demais modelos. Erros definitivos e respostas inválidas do parser não são ocultados por outro modelo. A descoberta é armazenada em cache por um curto período e usa uma lista reserva se a consulta à API falhar.
 
 ## Executar localmente

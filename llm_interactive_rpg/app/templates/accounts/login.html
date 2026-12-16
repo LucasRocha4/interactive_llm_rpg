@@ -9,11 +9,9 @@
 {% block title %}Entrar{% endblock %}
 {% block content %}
 <h2 id="titulo-login">Entrar</h2>
-<form method="post" aria-labelledby="titulo-login">
+<form id="login-form" method="post" aria-labelledby="titulo-login" data-captcha-required="{{ captcha_required|yesno:'true,false' }}" data-blocked-url="{% url 'login_blocked' %}">
     {% csrf_token %}
-    {% if form.errors %}
-        <p class="erros" role="alert">Usuário ou senha inválidos. Tente novamente.</p>
-    {% endif %}
+    <p class="erros" role="alert" data-login-feedback aria-live="polite">{% if login_error or form.errors %}Usuário ou senha inválidos. Tente novamente.{% endif %}</p>
     <div class="campo">
         <label for="id_username">E-mail</label>
         <input id="id_username" name="username" type="email" autocomplete="email" required value="{{ form.username.value|default_if_none:'' }}">
@@ -25,8 +23,20 @@
             <button class="senha-alternar" type="button" data-alternar-senha="id_password" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
         </div>
     </div>
+    {% if captcha_required %}
+        {% if turnstile_site_key %}
+            <div class="turnstile-bloco">
+                <div id="turnstile-widget" data-sitekey="{{ turnstile_site_key }}"></div>
+                <p class="ajuda" data-turnstile-feedback role="status">Confirme que você não é um robô para continuar.</p>
+            </div>
+        {% else %}
+            <p class="erros" role="alert">A proteção de login está indisponível. Tente novamente mais tarde.</p>
+        {% endif %}
+    {% endif %}
     <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit">Entrar</button>
+    <button type="submit" data-login-submit {% if captcha_required and not turnstile_site_key %}disabled{% endif %}>
+        <span data-login-label>Entrar</span><span class="login-spinner" data-login-spinner aria-hidden="true"></span>
+    </button>
 </form>
 <p class="link">Ainda não possui conta? <a href="{% url 'register' %}">Cadastrar</a></p>
 {% endblock %}

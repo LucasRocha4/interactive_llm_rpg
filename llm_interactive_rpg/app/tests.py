@@ -20,6 +20,7 @@ from django.test import (
 from django.urls import reverse
 
 from . import views
+from .auth import _failure_key
 from .models import Campaign, Character, Item, NPC
 
 
@@ -203,21 +204,82 @@ class FrontendTests(TransactionTestCase):
         cache.clear()
         url = reverse('login')
         data = {'username': 'alvo@example.com', 'password': 'senha-incorreta'}
-        for _ in range(5):
-            self.assertEqual(self.client.post(url, data).status_code, 200)
-        self.assertEqual(self.client.post(url, data).status_code, 429)
+        with self.settings(LOGIN_RATE_LIMIT_ATTEMPTS=5):
+            for _ in range(5):
+                self.assertEqual(self.client.post(url, data).status_code, 200)
+            response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 429)
+        self.assertIn('Retry-After', response)
         cache.clear()
 
     def test_login_limit_uses_settings_configuration(self):
         cache.clear()
-        with self.settings(LOGIN_MAX_ATTEMPTS=1):
-            data = {
-                'username': 'alvo@example.com',
-                'password': 'senha-incorreta',
-            }
+        with self.settings(
+            LOGIN_RATE_LIMIT_ATTEMPTS=1,
+            LOGIN_RATE_LIMIT_BLOCK_SECONDS=75,
+        ):
+            data = {'username': 'alvo@example.com', 'password': 'senha-incorreta'}
             self.assertEqual(self.client.post(reverse('login'), data).status_code, 200)
             response = self.client.post(reverse('login'), data)
         self.assertEqual(response.status_code, 429)
+        self.assertEqual(response['Retry-After'], '75')
+        cache.clear()
+
+    def test_mensagem_de_falha_nao_revela_se_email_existe(self):
+        cache.clear()
+        get_user_model().objects.create_user(
+            email='conhecido@example.com', password='SenhaSegura123!',
+        )
+        headers = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        respostas = []
+        for email in ('conhecido@example.com', 'inexistente@example.com'):
+            response = self.client.post(reverse('login'), {
+                'username': email, 'password': 'senha-incorreta',
+            }, **headers)
+            respostas.append(response.json()['detail'])
+            cache.clear()
+        self.assertEqual(respostas[0], respostas[1])
+        self.assertEqual(respostas[0], 'Usuário ou senha inválidos. Tente novamente.')
+
+    def test_captcha_e_exigido_depois_da_terceira_falha(self):
+        cache.clear()
+        dados = {'username': 'alvo@example.com', 'password': 'senha-incorreta'}
+        headers = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        with self.settings(LOGIN_RATE_LIMIT_ATTEMPTS=20):
+            for indice in range(3):
+                response = self.client.post(reverse('login'), dados, **headers)
+                resultado = response.json()
+                self.assertEqual(resultado['captcha_required'], indice == 2)
+            response = self.client.post(reverse('login'), dados, **headers)
+        self.assertTrue(response.json()['captcha_required'])
+        self.assertEqual(
+            response.json()['detail'],
+            'Usuário ou senha inválidos. Tente novamente.',
+        )
+        cache.clear()
+
+    def test_login_correto_reseta_contador_de_falhas(self):
+        cache.clear()
+        usuario = get_user_model().objects.create_user(
+            email='jogador@example.com', password='SenhaSegura123!',
+        )
+        dados = {'username': usuario.email, 'password': 'senha-incorreta'}
+        headers = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        with self.settings(LOGIN_RATE_LIMIT_ATTEMPTS=20):
+            for _ in range(3):
+                self.client.post(reverse('login'), dados, **headers)
+            request = RequestFactory().post(reverse('login'), dados)
+            request.META['REMOTE_ADDR'] = '127.0.0.1'
+            key = _failure_key(request)
+            self.assertEqual(cache.get(key), 3)
+            with patch('app.auth._verify_turnstile', return_value=True):
+                response = self.client.post(reverse('login'), {
+                    'username': usuario.email,
+                    'password': 'SenhaSegura123!',
+                    'cf-turnstile-response': 'token-de-teste',
+                }, **headers)
+            self.assertEqual(response.status_code, 302)
+            self.assertIsNone(cache.get(key))
         cache.clear()
 
     def test_home_order_and_demo_navigation(self):

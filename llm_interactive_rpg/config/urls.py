@@ -23,7 +23,7 @@ from django.contrib.staticfiles.views import serve as serve_static
 from django.urls import path, include, re_path
 from django.views import defaults
 from app import views
-from app.auth import EmailLoginView
+from app.auth import EmailLoginView, login_blocked
 from app.forms import EmailAuthenticationForm
 import config.admin  # noqa: F401 — registra os modelos no painel administrativo
 
@@ -44,6 +44,7 @@ urlpatterns = [
         template_name='accounts/login.html',
         authentication_form=EmailAuthenticationForm,
     ), name='login'),
+    path('contas/bloqueado/', login_blocked, name='login_blocked'),
     path('contas/cadastro/', views.register, name='register'),
     path('contas/', include('django.contrib.auth.urls')),
 ]
