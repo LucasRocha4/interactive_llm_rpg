@@ -67,6 +67,12 @@ def interpretar_acao(
     *,
     cliente: Any | None = None,
 ) -> IntentJogador:
+    # Log estruturado de entrada para facilitar testes de prompt injection.
+    # json.dumps evita que quebras de linha no texto forjem novas linhas de log.
+    LOGGER.info(
+        "[TESTE PROMPT - ENTRADA USUARIO] texto=%s",
+        json.dumps(texto, ensure_ascii=False),
+    )
     project_root = Path(__file__).resolve().parents[3]
     load_dotenv(project_root / ".env")
     api_key = os.getenv("GEMINI_API_KEY")
@@ -121,7 +127,7 @@ def interpretar_acao(
         raise
 
     LOGGER.info(
-        "[STEP 2 - GEMINI PARSER] Intent JSON retornado e validado pelo Pydantic: %s",
+        "[TESTE PROMPT - SAIDA IA] Intent JSON validado pelo Pydantic: %s",
         json.dumps(intent.model_dump(mode="json"), ensure_ascii=False),
     )
     return intent
