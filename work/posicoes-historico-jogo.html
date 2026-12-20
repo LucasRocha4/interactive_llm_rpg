@@ -1,0 +1,123 @@
+<div id="posicoes-historico-jogo" class="viz-carousel" aria-label="Posições para o histórico" data-previous-label="Anterior" data-next-label="Próxima">
+  <section data-variant="Abaixo do narrador" aria-label="Histórico abaixo do narrador">
+    <div class="jogo-prev">
+      <header><span>✦ O Último Lançamento</span><strong>A Clareira do Rio</strong></header>
+      <div class="colunas">
+        <main>
+          <div class="painel abertura">
+            <div class="mata" aria-label="Clareira à luz da lua" role="img"><span>Mata fechada</span></div>
+            <div class="fala"><h2>O Narrador</h2><p>Na margem, a lua ilumina marcas recentes na lama.</p></div>
+          </div>
+          <section class="painel historico">
+            <h2>Últimas ações</h2>
+            <ol><li>Examinei a margem do rio</li><li>Segui o rastro do rato</li><li>Recolhi uma pedra</li></ol>
+          </section>
+          <div class="painel acao"><div><h2>O que você quer fazer?</h2><span class="campo">Descreva sua ação</span></div><span class="dado" aria-label="Dado de vinte lados">20</span></div>
+        </main>
+        <aside>
+          <section class="painel"><h2>Sua ficha</h2><p>Bongo Chulé</p><small>Corações ♥ ♥ ♥ ♥ ♥ ♥</small></section>
+          <section class="painel"><h2>Mochila</h2><p>Pedra</p></section>
+          <section class="painel"><h2>Ameaças próximas</h2><p>Rato Selvagem</p></section>
+        </aside>
+      </div>
+    </div>
+  </section>
+  <section data-variant="Coluna lateral" aria-label="Histórico na coluna lateral" hidden>
+    <div class="jogo-prev">
+      <header><span>✦ O Último Lançamento</span><strong>A Clareira do Rio</strong></header>
+      <div class="colunas">
+        <main>
+          <div class="painel abertura">
+            <div class="mata" aria-label="Clareira à luz da lua" role="img"><span>Mata fechada</span></div>
+            <div class="fala"><h2>O Narrador</h2><p>Na margem, a lua ilumina marcas recentes na lama.</p></div>
+          </div>
+          <div class="painel acao"><div><h2>O que você quer fazer?</h2><span class="campo">Descreva sua ação</span></div><span class="dado" aria-label="Dado de vinte lados">20</span></div>
+        </main>
+        <aside>
+          <section class="painel"><h2>Sua ficha</h2><p>Bongo Chulé</p><small>Corações ♥ ♥ ♥ ♥ ♥ ♥</small></section>
+          <section class="painel historico">
+            <h2>Últimas ações</h2>
+            <ol><li>Examinei a margem do rio</li><li>Segui o rastro do rato</li><li>Recolhi uma pedra</li></ol>
+          </section>
+          <section class="painel"><h2>Mochila</h2><p>Pedra</p></section>
+          <section class="painel"><h2>Ameaças próximas</h2><p>Rato Selvagem</p></section>
+        </aside>
+      </div>
+    </div>
+  </section>
+</div>
+<style>
+  #posicoes-historico-jogo .jogo-prev {
+    --noite: #17090d;
+    --painel-jogo: #261119;
+    --borda-jogo: #624633;
+    --ouro: #f4d879;
+    --texto-jogo: #f5e8d6;
+    color: var(--texto-jogo);
+    background: var(--noite);
+    border: 1px solid var(--borda-jogo);
+    border-radius: 10px;
+    font: 15px/1.4 Georgia, serif;
+    min-height: 440px;
+    overflow: hidden;
+  }
+  #posicoes-historico-jogo header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--borda-jogo);
+    color: var(--ouro);
+  }
+  #posicoes-historico-jogo header strong { font-size: 20px; }
+  #posicoes-historico-jogo .colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  #posicoes-historico-jogo main, #posicoes-historico-jogo aside { display: grid; align-content: start; gap: 10px; }
+  #posicoes-historico-jogo .painel {
+    padding: 10px 13px;
+    background: var(--painel-jogo);
+    border: 1px solid var(--borda-jogo);
+    border-radius: 6px;
+  }
+  #posicoes-historico-jogo .abertura { padding: 0; overflow: hidden; }
+  #posicoes-historico-jogo .mata {
+    min-height: 94px;
+    display: flex;
+    align-items: end;
+    padding: 10px 13px;
+    background:
+      radial-gradient(circle at 72% 35%, #f4d879 0 13px, #6f422e 14px, transparent 33px),
+      radial-gradient(ellipse at 12% 105%, #140a11 0 40%, transparent 41%),
+      radial-gradient(ellipse at 100% 118%, #271019 0 52%, transparent 53%),
+      linear-gradient(#30121d, #502731);
+  }
+  #posicoes-historico-jogo .mata span {
+    padding: 3px 8px;
+    border: 1px solid var(--borda-jogo);
+    border-radius: 3px;
+    background: var(--noite);
+  }
+  #posicoes-historico-jogo .fala { padding: 10px 13px; }
+  #posicoes-historico-jogo h2 {
+    color: var(--ouro);
+    font: 600 12px/1.4 system-ui, sans-serif;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    margin: 0 0 4px;
+  }
+  #posicoes-historico-jogo p { margin: 0; }
+  #posicoes-historico-jogo .historico { border-color: var(--ouro); }
+  #posicoes-historico-jogo ol { margin: 2px 0 0; padding-left: 1.25em; }
+  #posicoes-historico-jogo .acao { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+  #posicoes-historico-jogo .campo { display: block; padding: 6px 9px; color: var(--texto-jogo); background: var(--noite); }
+  #posicoes-historico-jogo .dado { color: var(--noite); background: var(--ouro); border-radius: 6px; padding: 5px 10px; }
+  @media (max-width: 500px) {
+    #posicoes-historico-jogo .jogo-prev { min-height: 660px; }
+    #posicoes-historico-jogo .colunas { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

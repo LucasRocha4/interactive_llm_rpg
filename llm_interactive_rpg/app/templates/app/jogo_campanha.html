@@ -1,0 +1,175 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#17090d">
+    <title>O Último Lançamento</title>
+    <link rel="stylesheet" href="{% static 'app/css/jogo_campanha.css' %}">
+</head>
+<body data-campanha-id="{{ campanha.pk }}" data-url-acao="{% url 'turno_campanha' %}"
+      data-url-iniciar="{% url 'iniciar_jogo' %}" data-url-contexto-ia="{% url 'iniciar_jogo' %}"
+      data-contexto-iniciado="{{ contexto_iniciado|yesno:'true,false' }}" data-ambiente="floresta">
+    <header class="topo">
+        <span class="marca"><span class="marca-simbolo" aria-hidden="true">✦</span> O Último Lançamento</span>
+        <div class="campanha">
+            <p class="rotulo">Jornada em andamento</p>
+            <h1 id="nomeCampanha">{{ campanha.nome }}</h1>
+            <div id="localAtual" class="local">{{ estado_inicial.local_atual }}</div>
+        </div>
+        <a href="{% url 'campanhas' %}" class="btn-voltar"><span aria-hidden="true">←</span> Voltar às campanhas</a>
+    </header>
+
+    <main class="grade">
+        <section class="painel cena" aria-label="Cena atual">
+            <div class="arte-cena">
+                <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Clareira de mata fechada, com rastros e sinais da Praga">
+                    <defs>
+                        <linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#12070b"/>
+                            <stop offset=".62" stop-color="#43111e"/>
+                            <stop offset="1" stop-color="#5a3028"/>
+                        </linearGradient>
+                        <radialGradient id="lua">
+                            <stop offset="0" stop-color="#fff1bb" stop-opacity=".95"/>
+                            <stop offset=".48" stop-color="#f4d879" stop-opacity=".64"/>
+                            <stop offset="1" stop-color="#f4d879" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="1200" height="420" fill="url(#ceu)"/>
+                    <circle cx="830" cy="114" r="112" fill="url(#lua)"/>
+                    <circle cx="830" cy="114" r="37" fill="#f4d879" opacity=".82"/>
+                    <path d="M0 238 Q170 174 342 236 T690 224 T1030 210 T1200 228 V420 H0Z" fill="#29101a"/>
+                    <path d="M0 292 Q210 245 405 285 T810 274 T1200 280 V420 H0Z" fill="#1d1014"/>
+                    <path d="M84 0 Q132 97 114 211 Q104 283 60 420 H0 V0Z M1105 0 Q1050 94 1086 224 Q1112 308 1160 420 H1200 V0Z" fill="#10070a"/>
+                    <path d="M85 0 Q197 83 255 38 M1110 0 Q1000 68 930 34 M0 93 Q140 121 218 90 M1200 125 Q1085 147 1005 104" fill="none" stroke="#17090d" stroke-width="24" stroke-linecap="round"/>
+                    <path d="M242 0 Q282 120 258 245 M970 0 Q936 125 966 244 M378 0 Q414 82 395 179" fill="none" stroke="#16080c" stroke-width="17"/>
+                    <path d="M0 330 Q215 276 382 334 T745 326 T1200 318 V420 H0Z" fill="#12090c"/>
+                    <path d="M0 353 Q235 319 438 358 T845 350 T1200 340" fill="none" stroke="#d4af37" stroke-opacity=".18" stroke-width="2"/>
+                    <path d="M134 323 C179 288 194 280 230 286 M154 334 C194 305 222 305 251 311 M918 315 C948 288 982 281 1010 290" fill="none" stroke="#e8a0b0" stroke-opacity=".32" stroke-width="4" stroke-linecap="round"/>
+                    <g fill="#f4d879" opacity=".65">
+                        <circle cx="295" cy="178" r="3"/><circle cx="352" cy="237" r="2"/><circle cx="720" cy="205" r="3"/><circle cx="1014" cy="178" r="2"/><circle cx="564" cy="286" r="2"/>
+                    </g>
+                    <g fill="#a9a36a" opacity=".72">
+                        <circle cx="510" cy="351" r="5"/><circle cx="523" cy="345" r="4"/><circle cx="540" cy="354" r="4"/><circle cx="555" cy="350" r="3"/>
+                    </g>
+                </svg>
+                <canvas id="particulasCena" class="particulas-cena" aria-hidden="true"></canvas>
+                <div class="etiquetas-cena">
+                    <span class="etiqueta-ativa"><span aria-hidden="true">⌖</span> Mata fechada</span>
+                    <span class="etiqueta-alerta"><span aria-hidden="true">✦</span> Sinais da Praga</span>
+                </div>
+            </div>
+            <div class="narrador">
+                <div class="narrador-topo"><span class="selo-narrador" aria-hidden="true">✦</span><p class="rotulo">O Narrador</p><span class="linha-ornamental" aria-hidden="true"></span></div>
+                <p id="narracao" class="narracao" aria-live="polite">{{ estado_inicial.narracao }}</p>
+                <div class="objetivo-cena"><span class="objetivo-icone" aria-hidden="true">◈</span><span><strong>Objetivo da cena</strong><br><span id="objetivoAtual">{{ estado_inicial.objetivo }}</span></span></div>
+            </div>
+        </section>
+
+        <section class="painel historico-acoes" aria-labelledby="tituloHistoricoAcoes">
+            <h2 id="tituloHistoricoAcoes" class="rotulo">Últimas ações</h2>
+            <p id="historicoAcoesVazio"{% if estado_inicial.ultimas_acoes %} hidden{% endif %}>Nenhuma ação concluída ainda.</p>
+            <ul id="listaUltimasAcoes" tabindex="0" aria-labelledby="tituloHistoricoAcoes"{% if not estado_inicial.ultimas_acoes %} hidden{% endif %}>
+                {% for acao in estado_inicial.ultimas_acoes %}<li>{{ acao }}</li>{% endfor %}
+            </ul>
+        </section>
+
+        <section class="painel acao" aria-label="Sua ação">
+            <form id="formAcao" class="acao-form">
+                <div class="acao-campo">
+                    <label for="inputAcao" class="rotulo">O que você quer fazer?</label>
+                    <textarea id="inputAcao" rows="3" required placeholder="Ex.: avançar em silêncio até o tronco caído"></textarea>
+                    <p id="aviso" class="aviso" role="alert"></p>
+                </div>
+                <div class="acao-dado">
+                    <button type="button" id="dado" class="dado-3d" aria-label="Rolar o dado d20" disabled>
+                        <span id="dadoFallback" class="dado-fallback" aria-hidden="true">20</span>
+                        <canvas hidden aria-hidden="true"></canvas>
+                        <span id="explosaoCritica" class="explosao-critica" aria-hidden="true"></span>
+                    </button>
+                    <p id="resultadoDado" class="resultado-dado" aria-live="polite">Aguardando uma rolagem</p>
+                    <button type="submit" id="btnEnviar" class="btn-enviar">Enviar ação <span aria-hidden="true">↗</span></button>
+                    <p id="feedbackEnvio" class="feedback-envio" role="status" aria-live="polite"></p>
+                </div>
+            </form>
+        </section>
+
+        <aside class="lateral">
+            <section class="painel ficha" aria-label="Personagem">
+                <div class="ficha-cabecalho"><div><p class="rotulo">Sua ficha</p><h2 id="personagemNome">{{ ficha.nome }}</h2></div><span class="nivel">Nível {{ ficha.nivel }}</span><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoFicha" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
+                <div id="conteudoFicha" class="conteudo-recolhivel">
+                <div class="identidade" aria-label="Identidade do personagem">
+                    <span id="pelagem">Pelagem marrom</span><span id="oficio">Lutador</span><span id="defeito">Cheiro de Pântano</span>
+                </div>
+
+                <div class="status">
+                    <div class="status-rotulo"><span aria-hidden="true">♥</span><span>Corações</span></div>
+                    <div class="medidor" id="barraCoracoes" role="meter" aria-label="Corações" aria-valuemin="0" aria-valuemax="6" aria-valuenow="6">
+                        <div class="marcadores" aria-hidden="true"><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span></div>
+                        <span class="medidor-valor" id="valorCoracoes">6/6</span>
+                    </div>
+                </div>
+
+                <div class="status">
+                    <div class="status-rotulo"><span aria-hidden="true">✣</span><span>Infecção da Praga</span></div>
+                    <div class="medidor medidor-infeccao" id="barraInfeccao" role="meter" aria-label="Infecção da Praga" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+                        <div class="marcadores" aria-hidden="true"><span class="segmento">✦</span><span class="segmento">✦</span><span class="segmento">✦</span><span class="segmento">✦</span><span class="segmento">✦</span></div>
+                        <span class="medidor-valor" id="valorInfeccao">0/5</span>
+                    </div>
+                    <p class="medidor-nota">Ao chegar a 5, a Praga causa morte e zumbificação.</p>
+                </div>
+
+                <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">⚒</span><span>Equipamento</span></div><div id="equipamento">Machado de pedra</div></div>
+                <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">◉</span><span>Condição</span></div><div id="condicao">Em pé</div></div>
+                <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">✧</span><span>Técnica</span></div><div id="tecnica">Bater no Peito</div></div>
+
+                <div class="atributos" aria-label="Atributos">
+                    <span>Garra <b id="atributoGarra">+3</b></span><span>Manha <b id="atributoManha">+1</b></span><span>Pulo <b id="atributoPulo">+3</b></span><span>Acaso <b id="atributoAcaso">+1</b></span>
+                </div>
+                </div>
+            </section>
+
+            <section class="painel inventario" aria-label="Mochila">
+                <div class="painel-titulo"><h2 class="rotulo">Mochila</h2><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoMochila" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
+                <div id="conteudoMochila" class="conteudo-recolhivel"><div id="listaInventario" class="lista-inventario"><p class="inventario-vazio">Mochila vazia</p></div></div>
+            </section>
+
+            <section class="painel inimigos" aria-label="Ameaças próximas">
+                <div class="painel-titulo"><h2 class="rotulo">Ameaças próximas</h2><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoAmeacas" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
+                <div id="conteudoAmeacas" class="conteudo-recolhivel"><div id="listaInimigos">
+                    {% for inimigo in estado_inicial.inimigos %}<div class="inimigo{% if forloop.first %} alvo-atual{% endif %}"><span class="inimigo-nome">{{ inimigo.nome }}</span><span class="inimigo-estado">{{ inimigo.coracoes.atual }}/{{ inimigo.coracoes.maximo }} corações</span></div>{% empty %}<p>Nenhuma ameaça próxima.</p>{% endfor %}
+                </div></div>
+            </section>
+        </aside>
+    </main>
+
+    <!-- Janela "Primeiro Contexto": abre ao carregar a tela e desfoca o jogo por trás. -->
+    <dialog id="modalContexto" class="modal-contexto" aria-labelledby="tituloContexto">
+        <form id="formContexto" class="modal-contexto-corpo" novalidate>
+            <button type="button" id="btnFecharContexto" class="modal-fechar" aria-label="Fechar" title="Fechar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+            </button>
+            <h2 id="tituloContexto">Primeiro Contexto</h2>
+            <div class="contexto-campo">
+                <label for="inputContexto" class="so-leitor">Contexto inicial da história</label>
+                <textarea id="inputContexto" class="contexto-input" rows="8" autofocus placeholder="Descreva como a história começa. Exemplo:&#10;“Bongo acorda ao anoitecer numa clareira à beira do rio. A lua está alta, a mata está em silêncio e há sinais da Praga nas árvores próximas. Um rato selvagem observa de longe, pronto para atacar.”"></textarea>
+                <button type="button" id="btnGerarContexto" class="btn-gerar-ia" aria-label="Gerar contexto com IA" title="Gerar contexto com IA">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l.9-3.8L14.6 6.5a1.4 1.4 0 0 1 2 0l.9.9a1.4 1.4 0 0 1 0 2L7.8 19.1z"/><path d="M13.4 7.7l2.9 2.9"/><path d="M18.5 15.3l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="currentColor" stroke="none"/></svg>
+                </button>
+            </div>
+            <div class="contexto-rodape">
+                <p id="avisoContexto" class="aviso" role="alert"></p>
+                <button type="submit" id="btnComecar" class="btn-comecar">Começar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script type="importmap">
+        {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+    </script>
+    <script type="module" src="{% static 'app/js/jogo_campanha.js' %}"></script>
+    {{ estado_inicial|json_script:"estadoInicial" }}
+</body>
+</html>

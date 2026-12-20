@@ -45,7 +45,9 @@ def cena():
     }], "npcs": [], "turno": 0}
 
 
-def pedido(tipo="outro", acao=None, *, tecnica=None, alvo=None, equipamento=None, atributo=None, dificuldade=None, quantidade=1, distancia=None, categoria=None, perguntas=None):
+def pedido(tipo=None, acao=None, *, tecnica=None, alvo=None, equipamento=None, atributo=None, dificuldade=None, quantidade=1, distancia=None, categoria=None, perguntas=None):
+    if tipo is None:
+        tipo = "usar_tecnica" if tecnica else "atacar" if acao in {"golpear", "arremessar", "sequencia"} else "investigar"
     return PedidoMotor(
         requisicao_id="teste", tipo=tipo, acao_id=acao, tecnica_id=tecnica,
         parametros=ParametrosMotor(alvo_id=alvo, equipamento_id=equipamento, quantidade=quantidade, distancia_m=distancia, categoria_item=categoria),
@@ -173,7 +175,6 @@ class TestMotorRegras(unittest.TestCase):
             pedido("atacar", "sequencia", alvo="rato", equipamento="machado_de_pedra"),
             pedido("mover", "saltar", distancia=3),
             pedido("investigar", "farejar", alvo="rato"),
-            pedido("outro", "encolher_se"),
             pedido("mover", "escapar"),
         ]
         for exemplo in exemplos:
@@ -183,6 +184,14 @@ class TestMotorRegras(unittest.TestCase):
                 c["total_ataque_inimigo"] = 10
                 resultado = motor.executar(exemplo, personagem(), c)
                 self.assertEqual(resultado.status, "executado")
+
+    def test_outro_bloqueia_acao_sem_turno(self):
+        jogador = personagem()
+        contexto = cena()
+        resultado = self.motor.executar(pedido("outro", "encolher_se"), jogador, contexto)
+        self.assertEqual(resultado.status, "aguardando_esclarecimento")
+        self.assertEqual(contexto["turno"], 0)
+        self.assertNotIn("protecao_temporaria", jogador)
 
     def test_todas_tecnicas_possuem_despacho(self):
         for tecnica in self.motor.tecnicas:
@@ -221,6 +230,30 @@ class TestMotorRegras(unittest.TestCase):
             argumentos = cliente.return_value.models.generate_content.call_args.kwargs
             self.assertIn("Nunca escolha numeros de dificuldade", argumentos["config"].system_instruction)
             self.assertIn('"rato"', argumentos["config"].system_instruction)
+
+    def test_parser_extrai_tamanho_e_arremesso_explicitos_do_texto(self):
+        intent = IntentJogador(
+            intencao="atacar", acao_id="golpear", equipamento_id="estilingue_reforcado",
+            objeto_id="pedra_01", alvo=AlvoJogador(tipo="inimigo", id="rato"),
+        )
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "teste"}), patch(
+            "llm_interactive_rpg.app.pipeline.parser_ia.genai.Client"
+        ) as cliente:
+            cliente.return_value.models.generate_content.return_value.parsed = intent
+            resposta = interpretar_acao(
+                "Atire uma pedra pequena com o estilingue reforçado no rato",
+                self.personagem,
+                self.cena,
+            )
+            self.assertEqual(resposta.acao_id, "arremessar")
+            self.assertEqual(resposta.tamanho_objeto, "pequeno")
+
+            resposta_ambigua = interpretar_acao(
+                "Atire uma pedra pequena e pesada com o estilingue reforçado no rato",
+                self.personagem,
+                self.cena,
+            )
+            self.assertIsNone(resposta_ambigua.tamanho_objeto)
 
     def test_critico_com_tecnica_duplica_duas_vezes(self):
         tecnica = "lutador_n2_porrada_com_tudo"

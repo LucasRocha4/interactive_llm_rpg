@@ -147,6 +147,7 @@
       if (!Array.isArray(dados.rolagens) || !dados.rolagens.every((n) => Number.isInteger(n) && n >= 1 && n <= 20) || typeof dados.narracao !== 'string') {
         throw new Error('O servidor retornou uma resposta inválida. Recarregue a página.');
       }
+      narracao.textContent = dados.narracao;
       dado.classList.remove('preparando');
       if (!dados.rolagens.length) resultadoDado.textContent = 'Esta ação não precisou de rolagem.';
       for (const valor of dados.rolagens) {
@@ -165,7 +166,6 @@
       if (dados.rolagens.length > 1) {
         resultadoDado.textContent += ` Rolagens deste turno: ${dados.rolagens.join(', ')}.`;
       }
-      narracao.textContent = dados.narracao;
     } catch (erro) {
       if (erro.name === 'AbortError') {
         resultadoDado.textContent = 'Tempo esgotado. A ação pode ter sido processada; recarregue antes de tentar novamente.';

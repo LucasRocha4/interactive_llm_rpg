@@ -19,7 +19,7 @@ As duas etapas consultam os modelos ativos que suportam `generateContent` e igno
 ## Executar localmente
 
 O desenvolvimento local também usa PostgreSQL. Inicie o serviço do banco pelo
-Compose antes do Django; o PostgreSQL fica disponível em `localhost:5432` e o
+Compose antes do Django; o PostgreSQL fica disponível em `localhost:55432` e o
 Redis em `localhost:6379`:
 
 ```bash

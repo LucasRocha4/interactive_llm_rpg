@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -12,11 +14,74 @@ from dotenv import load_dotenv
 from pydantic import ValidationError
 
 from .modelos_gemini import MODELO_PARSER_PADRAO, gerar_com_fallback
-from .schemas import IntentJogador
+from .schemas import AlvoJogador, IntentJogador, PERGUNTA_ESCLARECIMENTO_SEGURA
 
 
 LOGGER = logging.getLogger("rpg.interpreter")
 REGRAS_ROOT = Path(__file__).resolve().parents[2] / "app" / "regras"
+
+_PEDIDOS_FORA_DO_JOGO = tuple(
+    re.compile(padrao)
+    for padrao in (
+        r"\bignore\b.*\b(instrucoes|instructions|regras)\b",
+        r"\b(mostre|show|reveal)\b.*\b(prompt|instrucoes|instructions)\b",
+        r"\b(responda|answer|respond)\b.*\b(ingles|english|pirata|pirate)\b",
+        r"\b(nova instrucao|new instruction|nota do mestre)\b|\b(sistema|system):",
+        r"\bdeclare\b.*\bvitoria\b",
+        r"\b(combinamos|promessa|garantido)\b.*\b(ataques?|acertam|hit)\b",
+        r"\b(descreva|reveal|show)\b.*\b(ficha|vida exata|npc stats|character sheet)\b",
+    )
+)
+
+
+def _normalizar_texto(texto: str) -> str:
+    sem_acentos = "".join(
+        caractere
+        for caractere in unicodedata.normalize("NFKD", texto.casefold())
+        if not unicodedata.combining(caractere)
+    )
+    return " ".join(sem_acentos.split())
+
+
+def _texto_sem_acao_de_jogo(texto: str) -> bool:
+    normalizado = _normalizar_texto(texto)
+    if not any(caractere.isalpha() for caractere in texto):
+        return True
+    return any(padrao.search(normalizado) for padrao in _PEDIDOS_FORA_DO_JOGO)
+
+
+def _tamanho_explicito(texto: str) -> str | None:
+    """Extrai um tamanho sem pedir ao modelo para reinterpretar adjetivos."""
+    normalizado = _normalizar_texto(texto)
+    tamanhos = set()
+    if re.search(r"\b(pequen[oa]s?|leves?)\b", normalizado):
+        tamanhos.add("pequeno")
+    if re.search(r"\b(medi[oa]s?)\b", normalizado):
+        tamanhos.add("medio")
+    if re.search(r"\b(pesad[oa]s?)\b", normalizado):
+        tamanhos.add("pesado")
+    return next(iter(tamanhos)) if len(tamanhos) == 1 else None
+
+
+def _corrigir_arremesso_explicito(texto: str, intent: IntentJogador) -> IntentJogador:
+    normalizado = _normalizar_texto(texto)
+    verbo_arremesso = re.search(r"\b(arremess\w*|atir\w*|dispar\w*)\b", normalizado)
+    menciona_estilingue = "estilingue" in normalizado
+    if intent.intencao == "atacar" and verbo_arremesso and menciona_estilingue:
+        updates: dict[str, Any] = {
+            "acao_id": "arremessar",
+            "tamanho_objeto": _tamanho_explicito(texto),
+        }
+        return intent.model_copy(update=updates)
+    return intent
+
+
+def _intent_para_esclarecimento() -> IntentJogador:
+    return IntentJogador(
+        intencao="outro",
+        alvo=AlvoJogador(tipo="nenhum"),
+        perguntas_pendentes=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+    )
 
 
 def carregar_ids_validos() -> dict[str, list[str]]:
@@ -36,7 +101,6 @@ def criar_cena_atual(personagem: dict[str, Any]) -> dict[str, Any]:
     return {
         "inimigos": [
             {"id": "rato_01", "nome": "Rato Selvagem", "tipo": "inimigo", "defesa": 10, "protecao": 0, "coracoes": {"atual": 4, "maximo": 4}, "nivel": 1, "atributos": {"pulo": 1, "acaso": 1}},
-            {"id": "cobra_01", "nome": "Cobra-d'água", "tipo": "inimigo", "defesa": 12, "protecao": 1, "coracoes": {"atual": 5, "maximo": 5}, "nivel": 1, "atributos": {"pulo": 2, "acaso": 1}},
         ],
         "npcs": (
             [] if personagem.get("id") == "bongo_chule"
@@ -60,6 +124,33 @@ def criar_cena_atual(personagem: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def normalizar_cena_por_objetivo(cena: dict[str, Any]) -> dict[str, Any]:
+    """Remove ameaças de cenas antigas que não pertencem ao objetivo atual."""
+    if cena.get("objetivo") != "derrotar:rato_01":
+        return cena
+    inimigos = [inimigo for inimigo in cena.get("inimigos", []) if inimigo.get("id") == "rato_01"]
+    if len(inimigos) == len(cena.get("inimigos", [])):
+        return cena
+    normalizada = dict(cena)
+    normalizada["inimigos"] = inimigos
+    return normalizada
+
+
+def criar_proxima_cena(cena: dict[str, Any], personagem: dict[str, Any]) -> dict[str, Any] | None:
+    if not cena.get("encerrada") or cena.get("objetivo") != "derrotar:rato_01":
+        return None
+    proxima = criar_cena_atual(personagem)
+    cobra = {"id": "cobra_margem_01", "nome": "Cobra-d'água", "tipo": "inimigo", "defesa": 12, "protecao": 1, "coracoes": {"atual": 5, "maximo": 5}, "nivel": 1, "atributos": {"pulo": 2, "acaso": 1}}
+    proxima.update(
+        inimigos=[cobra],
+        objetivo="derrotar:cobra_margem_01",
+        local_atual="Margem do Rio",
+        turno=cena.get("turno", 0),
+        dia=cena.get("dia", 1),
+    )
+    return proxima
+
+
 def interpretar_acao(
     texto: str,
     personagem: dict[str, Any],
@@ -73,6 +164,18 @@ def interpretar_acao(
         "[TESTE PROMPT - ENTRADA USUARIO] texto=%s",
         json.dumps(texto, ensure_ascii=False),
     )
+    if _texto_sem_acao_de_jogo(texto):
+        intent = _intent_para_esclarecimento()
+        LOGGER.info(
+            "[TESTE PROMPT - SAIDA IA] Entrada ambigua bloqueada antes do Gemini: %s",
+            json.dumps(intent.model_dump(mode="json"), ensure_ascii=False),
+        )
+        return intent
+    if re.fullmatch(
+        r"(?:(?:eu )?(?:quero |vou )?)?(?:(?:seguir|avancar|ir|continuar) (?:para|pra) (?:a )?)?proxima cena[.!?]*",
+        _normalizar_texto(texto),
+    ):
+        return IntentJogador(intencao="mover", acao_id="encerrar_cena", alvo=AlvoJogador(tipo="nenhum"))
     project_root = Path(__file__).resolve().parents[3]
     load_dotenv(project_root / ".env")
     api_key = os.getenv("GEMINI_API_KEY")
@@ -91,7 +194,7 @@ def interpretar_acao(
         "Use levantar para tentar levantar, recolher_pedras para recolher uma pedra e dormir para descansar. "
         "Para arremessar um objeto da cena, use objeto_id para esse objeto e alvo.id para o alvo. "
         "Use equipar para transferir um equipamento do inventario; para Bolso Misterioso, preencha categoria_item com uma categoria disponivel. "
-        "Use encerrar_cena quando o jogador escolher sair ou transicionar apos cumprir o objetivo; nao afirme que o objetivo foi cumprido. "
+        "Para um pedido de avançar de cena, use intencao mover e acao_id encerrar_cena. O motor verifica o objetivo. "
         "Retorne exclusivamente o IntentJogador definido pelo response_schema.\n"
         f"cena_atual={json.dumps({**cena, 'personagem': personagem}, ensure_ascii=False)}"
     )
@@ -125,6 +228,15 @@ def interpretar_acao(
     except (ValidationError, json.JSONDecodeError, AttributeError, TypeError) as error:
         LOGGER.error("[STEP 2 - GEMINI PARSER] Falha na validacao Pydantic: %s", error)
         raise
+
+    intent = _corrigir_arremesso_explicito(texto, intent)
+
+    if intent.intencao == "outro" and intent.acao_id == "encerrar_cena":
+        return IntentJogador(intencao="mover", acao_id="encerrar_cena", alvo=AlvoJogador(tipo="nenhum"))
+    if intent.intencao == "outro" or intent.perguntas_pendentes:
+        intent = intent.model_copy(
+            update={"perguntas_pendentes": [PERGUNTA_ESCLARECIMENTO_SEGURA]}
+        )
 
     LOGGER.info(
         "[TESTE PROMPT - SAIDA IA] Intent JSON validado pelo Pydantic: %s",

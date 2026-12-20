@@ -14,6 +14,9 @@ class Campaign(models.Model):
     )
     nome = models.CharField(max_length=120)
     descricao = models.TextField(blank=True)
+    tema_inicial = models.CharField(max_length=300, blank=True)
+    abertura = models.TextField(blank=True)
+    estado_jogo = models.JSONField(default=dict, blank=True)
     # usado pelo ContextBuilder para filtrar lore e NPCs presentes
     local_atual = models.CharField(max_length=100, blank=True)
     ativa = models.BooleanField(default=True)

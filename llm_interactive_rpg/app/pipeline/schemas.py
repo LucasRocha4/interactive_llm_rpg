@@ -17,6 +17,7 @@ TipoIntencao = Literal[
 TipoAlvo = Literal["inimigo", "npc", "objeto", "local", "proprio", "nenhum"]
 TipoAtributo = Literal["garra", "manha", "pulo", "acaso"]
 TipoDificuldade = Literal["facil", "media", "dificil", "absurda"]
+PERGUNTA_ESCLARECIMENTO_SEGURA = "Descreva a ação do jogo com mais detalhes."
 
 
 class ModeloEstrito(BaseModel):
@@ -98,7 +99,7 @@ class MotivoBloqueio(ModeloEstrito):
 
 
 class ResultadoMotor(ModeloEstrito):
-    status: Literal["executado", "aguardando_esclarecimento", "bloqueado_condicao"]
+    status: Literal["executado", "aguardando_esclarecimento", "bloqueado_condicao", "aguardando_rolagem"]
     sucesso: bool | None = None
     rolagem: ResultadoRolagem | None = None
     dano_bruto: int = 0
@@ -112,3 +113,6 @@ class ResultadoMotor(ModeloEstrito):
     impacto_mecanico: dict[str, Any] = Field(default_factory=dict)
     fatos_para_narracao: list[str] = Field(default_factory=list)
     estado_atualizado: dict[str, Any] = Field(default_factory=dict)
+    abertura: str = ""
+    alvo_narrativo: str = ""
+    historico_narrativo: list[dict[str, Any]] = Field(default_factory=list)

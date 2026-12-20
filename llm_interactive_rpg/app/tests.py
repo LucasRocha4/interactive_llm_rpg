@@ -330,7 +330,7 @@ class FrontendTests(TransactionTestCase):
             response = self.client.post(reverse('turno_demo'), {'acao': 'atacar o rato'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'rolagens': [20], 'narracao': 'Um golpe certeiro.'})
-        resultado = narrador.call_args.args[1]
+        resultado = narrador.call_args.args[0]
         self.assertEqual(resultado.rolagens[0]['dado_escolhido'], 20)
         self.assertEqual(self.client.session['jogo_demo']['cena'], resultado.estado_atualizado['cena'])
         pagina = self.client.get(reverse('jogo_demo'))

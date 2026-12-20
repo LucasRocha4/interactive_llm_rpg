@@ -196,7 +196,7 @@ def test_turno_chama_parser_uma_vez_e_imprime_envelope_unico():
     salvar.assert_called_once()
     assert resultado.sucesso is True
     assert saida.getvalue().strip() == "A pedra atinge o rato com um estalo certeiro."
-    narrador.assert_called_once_with("atire uma pedra no rato", resultado)
+    narrador.assert_called_once_with(resultado)
     assert set(
         [
             "sucesso",

@@ -29,8 +29,8 @@
 {% endfor %}
 </fieldset>
 {% if campanhas %}
-    <button class="acao-principal comecar-jogo" type="button" disabled aria-describedby="comecar-jogo-ajuda">Começar jogo</button>
-    <p id="comecar-jogo-ajuda" class="ajuda">A seleção fica marcada; iniciar a campanha estará disponível em uma próxima etapa.</p>
+    <button class="acao-principal comecar-jogo" type="button" disabled data-url-base="{% url 'jogo_campanha' 0 %}" aria-describedby="comecar-jogo-ajuda">Começar jogo</button>
+    <p id="comecar-jogo-ajuda" class="ajuda">Selecione uma campanha com ficha para começar.</p>
 {% endif %}
 {% if pode_criar %}
     <a class="acao-principal" href="{% url 'nova_ficha' %}">Nova campanha</a>

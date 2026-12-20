@@ -38,6 +38,9 @@ urlpatterns = [
     path('campanhas/<int:pk>/excluir/', views.excluir_campanha, name='excluir_campanha'),
     path('fichas/nova/', views.nova_ficha, name='nova_ficha'),
     path('jogo/', views.jogo_demo, name='jogo_demo'),
+    path('jogo/<int:pk>/', views.jogo_campanha, name='jogo_campanha'),
+    path('jogo/iniciar/', views.iniciar_jogo, name='iniciar_jogo'),
+    path('jogo/campanha/turno/', views.turno_campanha, name='turno_campanha'),
     path('jogo/turno/', views.turno_demo, name='turno_demo'),
     path('teste-500/', views.teste_500, name='teste_500'),
     path('contas/login/', EmailLoginView.as_view(

@@ -127,7 +127,7 @@ def executar_turno(
         "[STEP 5 - NARRADOR] Resultado mecanico recebido: %s",
         json.dumps(resultado.model_dump(mode="json"), ensure_ascii=False),
     )
-    print(narrar_resultado(texto, resultado))
+    print(narrar_resultado(resultado))
     return resultado
 
 

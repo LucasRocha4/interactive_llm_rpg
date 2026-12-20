@@ -6,14 +6,26 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from ..pipeline.schemas import MotivoBloqueio, PedidoMotor, ResultadoMotor, ResultadoRolagem
+from ..pipeline.schemas import (
+    PERGUNTA_ESCLARECIMENTO_SEGURA,
+    MotivoBloqueio,
+    PedidoMotor,
+    ResultadoMotor,
+    ResultadoRolagem,
+)
 
 
 REGRAS_ROOT = Path(__file__).resolve().parents[2] / "app" / "regras"
+MAX_QUANTIDADE_ACAO = 100
+MAX_DISTANCIA_ACAO_M = 100
 
 
 class EsclarecimentoNecessario(ValueError):
     """O pedido nao contem dados suficientes para uma decisao segura."""
+
+
+class RolagemNecessaria(Exception):
+    """Interrompe a execução no primeiro teste antes de sortear o d20."""
 
 
 def _sincronizar(destino: Any, origem: Any) -> None:
@@ -36,8 +48,12 @@ def _sincronizar(destino: Any, origem: Any) -> None:
 
 
 class MotorRegras:
-    def __init__(self, rng: random.Random | None = None, regras_root: Path = REGRAS_ROOT):
+    def __init__(
+        self, rng: random.Random | None = None, regras_root: Path = REGRAS_ROOT,
+        *, aguardar_rolagem: bool = False,
+    ):
         self.rng = rng if rng is not None else random.Random()
+        self.aguardar_rolagem = aguardar_rolagem
         self.regras_root = regras_root
         self.dificuldades = {x["id"]: x["valor"] for x in self._carregar("dificuldades")}
         self.regras = {x["id"]: x for x in self._carregar("regras_gerais")}
@@ -60,6 +76,8 @@ class MotorRegras:
         self, atributo_valor: int, alvo_numero: int, vantagem: bool = False,
         desvantagem: bool = False, rng: random.Random | None = None,
     ) -> ResultadoRolagem:
+        if self.aguardar_rolagem and self._rolagens_da_execucao is not None:
+            raise RolagemNecessaria
         gerador = rng if rng is not None else self.rng
         dados = [gerador.randint(1, 20) for _ in range(2 if vantagem != desvantagem else 1)]
         escolhido = max(dados) if vantagem and not desvantagem else min(dados)
@@ -410,6 +428,8 @@ class MotorRegras:
             personagem.setdefault("usos_tecnicas", {})["dia"] = []
             return ResultadoMotor(status="executado", sucesso=True, efeitos=["Descanso concluido; novo dia."])
         if acao == "encerrar_cena":
+            if cena.get("encerrada"):
+                raise EsclarecimentoNecessario("A cena já foi encerrada.")
             objetivo = cena.get("objetivo")
             if not objetivo or objetivo not in cena.get("fatos", []):
                 raise EsclarecimentoNecessario("O objetivo da cena ainda nao foi concluido.")
@@ -647,7 +667,12 @@ class MotorRegras:
         }
         fatos = list(resultado.efeitos)
         if resultado.rolagem is not None and resultado.rolagem.total is not None:
-            fatos.append(f"Rolagem total {resultado.rolagem.total} contra alvo {resultado.rolagem.alvo_numero}: {'sucesso' if resultado.sucesso else 'falha'}.")
+            dado = resultado.rolagem
+            fatos.append(
+                f"D20: {dado.dado_escolhido}. Total do teste: {dado.total} "
+                f"(dado {dado.modificador:+d}), dificuldade {dado.alvo_numero}: "
+                f"{'sucesso' if resultado.sucesso else 'falha'}."
+            )
         if resultado.dano_final:
             fatos.append(f"Dano final aplicado: {resultado.dano_final}.")
         fatos.extend(resultado.alteracoes_personagem)
@@ -663,7 +688,27 @@ class MotorRegras:
         personagem_antes, cena_antes = deepcopy((personagem, cena_original))
         self._rolagens_da_execucao = None
         if pedido.perguntas_pendentes:
-            resultado = ResultadoMotor(status="aguardando_esclarecimento", efeitos=pedido.perguntas_pendentes)
+            resultado = ResultadoMotor(
+                status="aguardando_esclarecimento",
+                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+            )
+            return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
+        if pedido.tipo == "outro":
+            resultado = ResultadoMotor(
+                status="aguardando_esclarecimento",
+                sucesso=False,
+                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+            )
+            return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
+        if (
+            (pedido.parametros.quantidade or 0) > MAX_QUANTIDADE_ACAO
+            or (pedido.parametros.distancia_m or 0) > MAX_DISTANCIA_ACAO_M
+        ):
+            resultado = ResultadoMotor(
+                status="aguardando_esclarecimento",
+                sucesso=False,
+                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+            )
             return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
 
         self._rolagens_da_execucao = []
@@ -693,8 +738,10 @@ class MotorRegras:
             finalizado = self._finalizar_resultado(
                 resultado, pedido, personagem_antes, cena_antes, personagem, cena_original
             )
-            self._rolagens_da_execucao = None
             return finalizado
+        except RolagemNecessaria:
+            self.rng.setstate(estado_rng)
+            return ResultadoMotor(status="aguardando_rolagem", acao_executada=self._acao_do_pedido(pedido))
         except EsclarecimentoNecessario as erro:
             self.rng.setstate(estado_rng)
             detalhe = str(erro)
@@ -710,5 +757,6 @@ class MotorRegras:
             finalizado = self._finalizar_resultado(
                 resultado, pedido, personagem_antes, cena_antes, personagem, cena_original
             )
-            self._rolagens_da_execucao = None
             return finalizado
+        finally:
+            self._rolagens_da_execucao = None

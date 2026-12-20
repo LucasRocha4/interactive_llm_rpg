@@ -11,6 +11,7 @@ LOGGER = logging.getLogger("rpg.gemini")
 MODELO_PARSER_PADRAO = "gemini-3.5-flash-lite"
 MODELO_NARRADOR_PADRAO = "gemini-3.5-flash-lite"
 MODELOS_RESERVA = (
+    "gemini-3.1-flash-lite",
     "gemini-3.5-flash",
     "gemini-3.8-flash",
     "gemini-3.7-flash",

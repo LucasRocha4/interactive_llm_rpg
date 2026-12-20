@@ -9,6 +9,7 @@ from typing import Any
 
 from .schemas import (
     IntentJogador,
+    PERGUNTA_ESCLARECIMENTO_SEGURA,
     MotivoBloqueio,
     ParametrosMotor,
     PedidoMotor,
@@ -108,7 +109,9 @@ def montar_pedido_motor(intent: IntentJogador, requisicao_id: str) -> PedidoMoto
             vantagem=intent.vantagem,
             desvantagem=intent.desvantagem,
         ),
-        perguntas_pendentes=intent.perguntas_pendentes,
+        perguntas_pendentes=(
+            [PERGUNTA_ESCLARECIMENTO_SEGURA] if intent.perguntas_pendentes else []
+        ),
     )
     LOGGER.info(
         "[STEP 4 - ADAPTER] Payload PedidoMotor montado e pronto para despacho: %s",

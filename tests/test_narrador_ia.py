@@ -32,14 +32,16 @@ def _test_narrador_recebe_apenas_fatos_mecanicos_autorizados():
     cliente = cliente_com_respostas(SimpleNamespace(text="A pedra voa e acerta em cheio!"))
 
     with patch.dict("os.environ", {"GEMINI_API_KEY": "teste", "GEMINI_NARRATOR_MODEL": "modelo-teste"}):
-        narrativa = narrar_resultado("ataco o rato", resultado_executado(), cliente=cliente)
+        narrativa = narrar_resultado(resultado_executado(), cliente=cliente)
 
     assert narrativa == "A pedra voa e acerta em cheio!"
     chamada = cliente.models.generate_content.call_args
     assert chamada.kwargs["model"] == "modelo-teste"
     entrada = json.loads(chamada.kwargs["contents"])
-    assert entrada["acao_do_jogador"] == "ataco o rato"
-    assert entrada["resultado_do_motor"]["dano_final"] == 2
+    assert "acao_do_jogador" not in entrada
+    assert "dano_final" not in entrada["resultado_do_motor"]
+    assert "rolagens" not in entrada["resultado_do_motor"]
+    assert "15" not in json.dumps(entrada["resultado_do_motor"])
     assert "estado_atualizado" not in entrada["resultado_do_motor"]
     assert "nao role dados" in chamada.kwargs["config"].system_instruction
 
@@ -48,7 +50,7 @@ def _test_narrador_repete_uma_vez_antes_do_fallback():
     cliente = cliente_com_respostas(RuntimeError("temporario"), SimpleNamespace(text="O golpe conecta!"))
 
     with patch.dict("os.environ", {"GEMINI_API_KEY": "teste"}):
-        narrativa = narrar_resultado("golpeio", resultado_executado(), cliente=cliente)
+        narrativa = narrar_resultado(resultado_executado(), cliente=cliente)
 
     assert narrativa == "O golpe conecta!"
     assert cliente.models.generate_content.call_count == 2
@@ -58,9 +60,9 @@ def _test_narrador_usa_fallback_apos_duas_respostas_vazias():
     cliente = cliente_com_respostas(SimpleNamespace(text=""), SimpleNamespace(text=" "))
 
     with patch.dict("os.environ", {"GEMINI_API_KEY": "teste"}):
-        narrativa = narrar_resultado("golpeio", resultado_executado(), cliente=cliente)
+        narrativa = narrar_resultado(resultado_executado(), cliente=cliente)
 
-    assert narrativa == "Rolagem total 15: sucesso. Dano final aplicado: 2."
+    assert narrativa == "O ataque acerta o alvo, mas ele continua de pé. O que você faz?"
     assert cliente.models.generate_content.call_count == 2
 
 
