@@ -35,6 +35,7 @@ urlpatterns = [
     path('', views.home, name='home'),
     path('hub/', views.hub, name='hub'),
     path('campanhas/', views.campanhas, name='campanhas'),
+    path('campanhas/<int:pk>/ficha/', views.ficha_personagem, name='ficha_personagem'),
     path('campanhas/<int:pk>/excluir/', views.excluir_campanha, name='excluir_campanha'),
     path('fichas/nova/', views.nova_ficha, name='nova_ficha'),
     path('jogo/', views.jogo_demo, name='jogo_demo'),

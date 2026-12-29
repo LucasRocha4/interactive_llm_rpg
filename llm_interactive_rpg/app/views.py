@@ -18,7 +18,7 @@ from .cenarios import (
     listar_cenarios,
     resumo_para_narrador,
 )
-from .forms import CharacterForm, RegisterForm
+from .forms import CharacterForm, NomePersonagemForm, RegisterForm
 from .models import Campaign, Character
 from .models.catalogos import registros_por_id
 
@@ -188,6 +188,70 @@ def campanhas(request):
         'total': len(campanhas_usuario),
         'limite': Campaign.LIMITE_POR_USUARIO,
         'pode_criar': len(campanhas_usuario) < Campaign.LIMITE_POR_USUARIO,
+    })
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def ficha_personagem(request, pk):
+    campanha, ficha = _campanha_e_ficha(request, pk)
+    if ficha is None:
+        return redirect('campanhas')
+
+    form = NomePersonagemForm(
+        request.POST if request.method == 'POST' else None,
+        initial={'nome': ficha.nome},
+    )
+    if request.method == 'POST' and form.is_valid():
+        ficha.nome = form.cleaned_data['nome']
+        ficha.save(update_fields=('nome',))
+        messages.success(request, 'Nome do personagem atualizado.')
+        return redirect('ficha_personagem', pk=campanha.pk)
+
+    catalogos = {
+        nome: registros_por_id(nome)
+        for nome in ('pelagens', 'oficios', 'defeitos', 'atributos', 'equipamentos', 'tecnicas')
+    }
+    dados_ficha = {
+        'nome': ficha.nome,
+        'nivel': ficha.nivel,
+        'pelagem': catalogos['pelagens'][ficha.pelagem_id]['nome'],
+        'oficio': catalogos['oficios'][ficha.oficio_id]['nome'],
+        'defeito': catalogos['defeitos'][ficha.defeito_id]['nome'],
+        'atributos': [
+            {'nome': catalogos['atributos'][atributo_id]['nome'], 'valor': valor}
+            for atributo_id, valor in ficha.atributos.items()
+        ],
+        'defesa': ficha.defesa,
+        'coracoes': ficha.coracoes,
+        'infeccao': ficha.infeccao,
+        'ouro': ficha.ouro,
+        'divida': ficha.divida,
+        'equipamentos': [
+            catalogos['equipamentos'][equipamento_id]['nome']
+            for equipamento_id in ficha.equipamentos
+        ],
+        'inventario': [
+            {'nome': catalogos['equipamentos'][item_id]['nome'], 'quantidade': quantidade}
+            for item_id, quantidade in ficha.inventario.items()
+            if quantidade > 0
+        ],
+        'condicoes': [
+            condicao.replace('_', ' ').capitalize()
+            for condicao in ficha.condicoes
+        ],
+        'tecnicas': [
+            {
+                'nome': catalogos['tecnicas'][tecnica_id]['nome'],
+                'descricao': catalogos['tecnicas'][tecnica_id]['descricao'],
+            }
+            for tecnica_id in ficha.tecnicas_disponiveis
+        ],
+    }
+    return render(request, 'app/ficha_personagem.html', {
+        'campanha': campanha,
+        'form': form,
+        'ficha': dados_ficha,
     })
 
 

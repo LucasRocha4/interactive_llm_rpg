@@ -19,6 +19,7 @@
         {% if not campanha.ativa and campanha.ficha %}<p class="ajuda">Campanha inativa — não é possível iniciar o jogo.</p>{% endif %}
         {% if campanha.ativa and campanha.ficha %}
             <a class="acao-principal campanha-iniciar" href="{% url 'jogo_campanha' campanha.pk %}">Começar jogo</a>
+            <a href="{% url 'ficha_personagem' campanha.pk %}">Ver ficha</a>
         {% endif %}
         <p><a href="{% url 'excluir_campanha' campanha.pk %}">Excluir campanha</a></p>
     </article>

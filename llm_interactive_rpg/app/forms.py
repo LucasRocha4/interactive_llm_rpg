@@ -109,3 +109,7 @@ class CharacterForm(forms.Form):
             else:
                 inventario[item_id] = inventario.get(item_id, 0) + quantidade
         return equipamentos, inventario
+
+
+class NomePersonagemForm(forms.Form):
+    nome = forms.CharField(label='Nome do macaco', max_length=100)
