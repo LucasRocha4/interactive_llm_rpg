@@ -1,18 +1,12 @@
 {% extends 'accounts/base.html' %}
 {% load static %}
 {% block title %}Minhas campanhas{% endblock %}
-{% block extra_scripts %}<script src="{% static 'app/js/campanhas.js' %}" defer></script>{% endblock %}
 {% block content %}
 <h2>Minhas campanhas</h2>
 <p>{{ total }} de {{ limite }} campanhas</p>
-<fieldset class="campanhas-selecao">
-    <legend class="campanhas-legenda">Selecione uma campanha</legend>
+<div class="campanhas-lista">
 {% for campanha in campanhas %}
-    <article class="campanha" data-campanha-card>
-        <div class="campanha-escolha">
-            <input type="radio" id="campanha-{{ campanha.pk }}" name="campanha-selecionada" value="{{ campanha.pk }}">
-            <label for="campanha-{{ campanha.pk }}">Selecionar campanha</label>
-        </div>
+    <article class="campanha">
         <h3>{{ campanha.nome }}</h3>
         <p>Criada em {{ campanha.criada_em|date:"d/m/Y H:i" }}</p>
         <p>Status: {% if campanha.ativa %}Ativa{% else %}Inativa{% endif %}</p>
@@ -22,16 +16,16 @@
             <p>Sem ficha — <a href="{% url 'nova_ficha' %}?campanha={{ campanha.pk }}">Criar ficha</a></p>
             {% if not campanha.ativa %}<p class="ajuda">Somente campanhas ativas podem receber uma ficha.</p>{% endif %}
         {% endif %}
+        {% if not campanha.ativa and campanha.ficha %}<p class="ajuda">Campanha inativa — não é possível iniciar o jogo.</p>{% endif %}
+        {% if campanha.ativa and campanha.ficha %}
+            <a class="acao-principal campanha-iniciar" href="{% url 'jogo_campanha' campanha.pk %}">Começar jogo</a>
+        {% endif %}
         <p><a href="{% url 'excluir_campanha' campanha.pk %}">Excluir campanha</a></p>
     </article>
 {% empty %}
     <p>Você ainda não possui campanhas.</p>
 {% endfor %}
-</fieldset>
-{% if campanhas %}
-    <button class="acao-principal comecar-jogo" type="button" disabled data-url-base="{% url 'jogo_campanha' 0 %}" aria-describedby="comecar-jogo-ajuda">Começar jogo</button>
-    <p id="comecar-jogo-ajuda" class="ajuda">Selecione uma campanha com ficha para começar.</p>
-{% endif %}
+</div>
 {% if pode_criar %}
     <a class="acao-principal" href="{% url 'nova_ficha' %}">Nova campanha</a>
 {% else %}

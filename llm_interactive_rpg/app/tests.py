@@ -560,6 +560,30 @@ class CampanhasTests(TestCase):
         response = self.client.get(link)
         self.assertEqual(str(response.context['form']['campanha'].value()), str(campanha.pk))
 
+    def test_lista_nao_permite_iniciar_campanha_sem_ficha_ou_inativa(self):
+        sem_ficha = Campaign.objects.create(dono=self.user, nome='Sem ficha')
+        inativa = Campaign.objects.create(dono=self.user, nome='Inativa', ativa=False)
+        disponivel = Campaign.objects.create(dono=self.user, nome='Pronta')
+        Character.objects.create(
+            campanha=inativa, nome='Bongo', pelagem_id='marrom',
+            oficio_id='lutador', defeito_id='rosto_marcado',
+        )
+        Character.objects.create(
+            campanha=disponivel, nome='Bongo', pelagem_id='marrom',
+            oficio_id='lutador', defeito_id='rosto_marcado',
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response,
+            f'<a class="acao-principal campanha-iniciar" href="{reverse("jogo_campanha", args=[disponivel.pk])}">Começar jogo</a>',
+            html=True,
+        )
+        self.assertNotContains(response, reverse('jogo_campanha', args=[sem_ficha.pk]))
+        self.assertNotContains(response, reverse('jogo_campanha', args=[inativa.pk]))
+        self.assertContains(response, 'Campanha inativa — não é possível iniciar o jogo.')
+
     def test_limite_inclui_inativas_e_nao_afeta_campanha_existente(self):
         campanhas = self.criar_campanhas(3)
         response = self.client.get(self.url)
