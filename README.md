@@ -107,6 +107,16 @@ python -m unittest discover -s tests -v
 python llm_interactive_rpg/app/regras/validar.py
 ```
 
+Para avaliar as frases da interpretadora com a API Gemini:
+
+```bash
+python evals/rodar_interpretadora.py
+```
+
+Esse comando faz chamadas reais ao Gemini e consome cota. Também aceita
+`--categoria`, `--limite` e `--pausa` para filtrar ou espaçar as chamadas; não
+faz parte do CI.
+
 Consulte [ESTADO_ATUAL.md](ESTADO_ATUAL.md) para os contratos e limites atuais.
 
 ## Executar com Docker
