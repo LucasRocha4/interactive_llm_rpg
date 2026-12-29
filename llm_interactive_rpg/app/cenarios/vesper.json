@@ -1,6 +1,7 @@
 {
   "id": "vesper",
   "nome": "Domínio de Vesper",
+  "texto_card": "Um cânion, uma carroça perdida e o Conclave de Ferro.",
   "resumo_curto": "No cânion de Vesper, o aventureiro macaco aceitou recuperar uma carroça do Conclave de Ferro. Uma criatura deformada pela Praga ronda o veículo.",
   "abertura": "No fundo de um cânion do Domínio de Vesper, {personagem} aceita recuperar uma carroça do Conclave de Ferro em troca de seis peças de ouro. A carroça está tombada entre as pedras, e um animal deformado pela Praga se arrasta na direção dela. O que você faz?",
   "local_atual": "Cânion de Vesper",
@@ -24,6 +25,10 @@
       "atributos": {
         "pulo": 2,
         "acaso": 1
+      },
+      "ataque": {
+        "atributo_id": "pulo",
+        "dano": 2
       }
     }
   ],

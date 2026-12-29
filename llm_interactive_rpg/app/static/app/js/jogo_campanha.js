@@ -35,7 +35,8 @@ const el = {
     equipamento: $('equipamento'), condicao: $('condicao'), tecnica: $('tecnica'),
     pelagem: $('pelagem'), oficio: $('oficio'), defeito: $('defeito'),
     inventario: $('listaInventario'), inimigos: $('listaInimigos'), npcs: $('listaNpcs'),
-    ouro: $('valorOuro'), divida: $('valorDivida'), btnAceitarPoder: $('btnAceitarPoder'),
+    ouro: $('valorOuro'), divida: $('valorDivida'), blocoDivida: $('blocoDivida'),
+    palco: $('palcoDado'), palcoCasa: $('palcoCasa'), casaDado: $('casaDado'), avisoPalco: $('avisoPalco'), btnFecharPalco: $('btnFecharPalco'), btnAceitarPoder: $('btnAceitarPoder'),
     atributos: { garra: $('atributoGarra'), manha: $('atributoManha'), pulo: $('atributoPulo'), acaso: $('atributoAcaso') },
 };
 
@@ -162,7 +163,7 @@ function mostrarNpcs(lista) {
     }
     el.npcs.replaceChildren(...lista.map((npc) => linha(
         'inimigo',
-        span(textoHumano(npc.nome), 'inimigo-nome'),
+        span(npc.nome, 'inimigo-nome'),
         span(npc.descricao || npc.local || '', 'inimigo-estado'),
     )));
 }
@@ -221,7 +222,10 @@ function mostrarResposta(dados, { adiarNarracao = false } = {}) {
     if (Array.isArray(dados.inimigos)) mostrarInimigos(dados.inimigos);
     if (Array.isArray(dados.npcs)) mostrarNpcs(dados.npcs);
     if (dados.ouro !== undefined) el.ouro.textContent = String(dados.ouro);
-    if (dados.divida !== undefined) el.divida.textContent = String(dados.divida);
+    if (dados.divida !== undefined) {
+        el.divida.textContent = String(dados.divida);
+        el.blocoDivida.hidden = !Number(dados.divida);
+    }
     if (dados.poder_disponivel !== undefined) el.btnAceitarPoder.hidden = !dados.poder_disponivel;
     if (Array.isArray(dados.ultimas_acoes)) mostrarUltimasAcoes(dados.ultimas_acoes);
     const ambiente = dados.ambiente ?? dados.tipo_ambiente ?? dados.environment;
@@ -364,10 +368,33 @@ function definirRolagemPendente(id) {
     rolagemPendente = id || null;
     el.resultadoDado.textContent = rolagemPendente ? 'Role o dado para resolver sua ação.' : TEXTO_DADO;
     atualizarBotoes();
+    if (rolagemPendente) abrirPalco();
+}
+
+/* O dado ao lado do input é movido (o mesmo elemento) para o centro da tela. */
+function abrirPalco() {
+    if (el.palco.open) return;
+    el.avisoPalco.textContent = '';
+    el.btnFecharPalco.hidden = true;
+    el.palcoCasa.append(el.dado, el.resultadoDado);
+    el.casaDado.classList.add('vazia');
+    el.palco.showModal();
+    el.dado.focus();
+}
+
+function fecharPalco() {
+    if (el.palco.open) el.palco.close();
+    devolverDado();
+}
+
+function devolverDado() {
+    el.casaDado.append(el.dado, el.resultadoDado);
+    el.casaDado.classList.remove('vazia');
 }
 
 function atualizarBotoes() {
     el.dado.disabled = enviando || !rolagemPendente;
+    if (el.palco.open && !el.dado.disabled) el.dado.focus();
     el.btnEnviar.disabled = enviando || Boolean(rolagemPendente);
     el.input.readOnly = enviando || Boolean(rolagemPendente);
     el.btnAceitarPoder.disabled = enviando || Boolean(rolagemPendente);
@@ -397,8 +424,11 @@ async function animarRolagem(numero, total) {
 
 async function rolarDado() {
     if (enviando || !rolagemPendente) return;
+    if (!el.palco.open) { abrirPalco(); return; }
     enviando = true;
     el.aviso.textContent = '';
+    el.avisoPalco.textContent = '';
+    el.btnFecharPalco.hidden = true;
     el.resultadoDado.textContent = 'A sorte está sendo lançada…';
     atualizarBotoes();
     try {
@@ -408,6 +438,9 @@ async function rolarDado() {
         for (const [indice, valor] of dados.rolagens.entries()) {
             await animarRolagem(valor, dados.totais_testes?.[indice]);
         }
+        // Deixa o resultado visível por um instante antes de revelar a narração.
+        await new Promise((resolver) => window.setTimeout(resolver, 1400));
+        if (!rolagemPendente) fecharPalco();
         if (dados.narracao !== undefined) {
             await escreverNarracao(dados.narracao);
         }
@@ -419,6 +452,12 @@ async function rolarDado() {
             erro.dados && 'rolagem_pendente' in erro.dados ? erro.dados.rolagem_pendente : rolagemPendente,
         );
         el.aviso.textContent = erro.message;
+        if (rolagemPendente) {
+            el.avisoPalco.textContent = `${erro.message} Clique no dado para tentar de novo.`;
+            el.btnFecharPalco.hidden = false;
+        } else {
+            fecharPalco();
+        }
     } finally {
         enviando = false;
         atualizarBotoes();
@@ -626,34 +665,51 @@ function criarDado3D() {
 const modal = {
     dialog: $('modalContexto'), form: $('formContexto'), input: $('inputContexto'), aviso: $('avisoContexto'),
     btnIa: $('btnGerarContexto'), btnComecar: $('btnComecar'), btnFechar: $('btnFecharContexto'),
-    seletor: $('seletorCenario'), resumo: $('resumoCenario'),
+    cartoes: $('cartoes'), campoLivre: $('campoLivre'),
 };
 let gerandoContexto = false;
 let iniciandoHistoria = false;
 
+function cenarioEscolhido() {
+    return modal.cartoes.querySelector('input:checked')?.value;
+}
+
 function atualizarBotoesContexto() {
     const ocupado = gerandoContexto || iniciandoHistoria;
     modal.btnIa.disabled = ocupado;
-    modal.btnComecar.disabled = ocupado;
-    modal.seletor.disabled = ocupado;
+    modal.btnComecar.disabled = ocupado || cenarioEscolhido() === undefined;
+    modal.cartoes.disabled = ocupado;
     modal.input.readOnly = ocupado;
     modal.btnIa.classList.toggle('gerando', gerandoContexto);
 }
 
 function atualizarSelecaoCenario() {
-    const opcao = modal.seletor.selectedOptions[0];
-    const fixo = Boolean(modal.seletor.value);
-    modal.resumo.textContent = fixo ? (opcao.dataset.resumo || '') : '';
-    modal.input.hidden = fixo;
-    modal.input.previousElementSibling.hidden = fixo;
-    modal.btnIa.hidden = fixo;
+    modal.campoLivre.hidden = cenarioEscolhido() !== '';
+    modal.aviso.textContent = '';
+    atualizarBotoesContexto();
+}
+
+/* Inclinação dos cards seguindo o mouse (inspirada no Tilted Card do React Bits). */
+function ativarInclinacao(cartao) {
+    const corpo = cartao.querySelector('.cartao-corpo');
+    cartao.addEventListener('pointermove', (evento) => {
+        if (evento.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const caixa = cartao.getBoundingClientRect();
+        const x = (evento.clientX - caixa.left) / caixa.width;
+        const y = (evento.clientY - caixa.top) / caixa.height;
+        corpo.style.setProperty('--rx', `${(0.5 - y) * 16}deg`);
+        corpo.style.setProperty('--ry', `${(x - 0.5) * 16}deg`);
+        corpo.style.setProperty('--bx', `${x * 100}%`);
+        corpo.style.setProperty('--by', `${y * 100}%`);
+    });
+    cartao.addEventListener('pointerleave', () => corpo.removeAttribute('style'));
 }
 
 function abrirContexto() {
     document.body.classList.add('com-modal');
     if (typeof modal.dialog.showModal === 'function') modal.dialog.showModal();
     else modal.dialog.setAttribute('open', '');
-    modal.input.focus();
+    modal.cartoes.querySelector('input').focus();
 }
 
 function fecharContexto() {
@@ -672,7 +728,7 @@ async function gerarContextoComIa() {
     try {
         const dados = await iniciarNoServidor({
             campanha_id: campanhaId,
-            cenario_id: modal.seletor.value,
+            cenario_id: cenarioEscolhido(),
             tema_inicial: modal.input.value.trim(),
         });
         mostrarResposta(dados);
@@ -687,15 +743,15 @@ async function gerarContextoComIa() {
 }
 
 async function comecarHistoria() {
-    if (gerandoContexto || iniciandoHistoria) return;
-    const tema = modal.input.value.trim();
+    if (gerandoContexto || iniciandoHistoria || cenarioEscolhido() === undefined) return;
+    const tema = cenarioEscolhido() === '' ? modal.input.value.trim() : '';
     modal.aviso.textContent = '';
     iniciandoHistoria = true;
     atualizarBotoesContexto();
     try {
         const dados = await iniciarNoServidor({
             campanha_id: campanhaId,
-            cenario_id: modal.seletor.value,
+            cenario_id: cenarioEscolhido(),
             tema_inicial: tema,
         });
         mostrarResposta(dados);
@@ -710,7 +766,20 @@ async function comecarHistoria() {
 }
 
 modal.btnIa.addEventListener('click', gerarContextoComIa);
-modal.seletor.addEventListener('change', atualizarSelecaoCenario);
+modal.cartoes.addEventListener('change', atualizarSelecaoCenario);
+modal.cartoes.querySelectorAll('.cartao').forEach(ativarInclinacao);
+// O dado só some do centro depois de rolado (ou, após um erro, pelo botão de voltar).
+el.palco.addEventListener('cancel', (evento) => evento.preventDefault());
+el.palco.addEventListener('close', () => {
+    devolverDado();
+    if (rolagemPendente && el.btnFecharPalco.hidden) abrirPalco();
+});
+el.btnFecharPalco.addEventListener('click', fecharPalco);
+$('btnLateral').addEventListener('click', (evento) => {
+    const fechada = document.body.classList.toggle('lateral-fechada');
+    evento.currentTarget.setAttribute('aria-expanded', String(!fechada));
+    evento.currentTarget.textContent = fechada ? 'Abrir painel' : 'Recolher painel';
+});
 modal.btnFechar.addEventListener('click', fecharContexto);
 modal.dialog.addEventListener('close', () => document.body.classList.remove('com-modal'));
 modal.form.addEventListener('submit', (evento) => {

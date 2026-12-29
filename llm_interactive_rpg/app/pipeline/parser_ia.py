@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import unicodedata
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -109,7 +110,7 @@ def metadados_cena() -> dict[str, Any]:
 def criar_cena_atual(personagem: dict[str, Any]) -> dict[str, Any]:
     return {
         "inimigos": [
-            {"id": "rato_01", "nome": "Rato Selvagem", "tipo": "inimigo", "defesa": 10, "protecao": 0, "coracoes": {"atual": 4, "maximo": 4}, "nivel": 1, "atributos": {"pulo": 1, "acaso": 1}},
+            {"id": "rato_01", "nome": "Rato Selvagem", "tipo": "inimigo", "defesa": 10, "protecao": 0, "coracoes": {"atual": 4, "maximo": 4}, "nivel": 1, "atributos": {"pulo": 1, "acaso": 1}, "ataque": {"atributo_id": "pulo", "dano": 1}},
         ],
         "npcs": (
             [] if personagem.get("id") == "bongo_chule"
@@ -130,23 +131,50 @@ def criar_cena_atual(personagem: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def normalizar_cena_por_objetivo(cena: dict[str, Any]) -> dict[str, Any]:
-    """Remove ameaças de cenas antigas que não pertencem ao objetivo atual."""
-    if cena.get("objetivo") != "derrotar:rato_01":
+def normalizar_cena_por_objetivo(
+    cena: dict[str, Any],
+    cenario_id: str = "",
+) -> dict[str, Any]:
+    """Atualiza cenas salvas sem remover o estado mecânico de inimigos ativos."""
+    ataques = {
+        "rato_01": {"atributo_id": "pulo", "dano": 1},
+        "cobra_margem_01": {"atributo_id": "pulo", "dano": 1},
+    }
+    if cenario_id:
+        from ..cenarios import carregar_cenario
+
+        cenario = carregar_cenario(cenario_id)
+        ataques.update({
+            inimigo["id"]: inimigo["ataque"]
+            for inimigo in cenario.get("inimigos", [])
+            if "ataque" in inimigo
+        })
+
+    inimigos = cena.get("inimigos", [])
+    if cena.get("objetivo") == "derrotar:rato_01":
+        inimigos = [
+            inimigo for inimigo in inimigos
+            if inimigo.get("id") == "rato_01"
+        ]
+
+    normalizados = []
+    alterada = len(inimigos) != len(cena.get("inimigos", []))
+    for inimigo in inimigos:
+        ataque = ataques.get(inimigo.get("id"))
+        if ataque is not None and "ataque" not in inimigo:
+            inimigo = {**inimigo, "ataque": deepcopy(ataque)}
+            alterada = True
+        normalizados.append(inimigo)
+    if not alterada:
         return cena
-    inimigos = [inimigo for inimigo in cena.get("inimigos", []) if inimigo.get("id") == "rato_01"]
-    if len(inimigos) == len(cena.get("inimigos", [])):
-        return cena
-    normalizada = dict(cena)
-    normalizada["inimigos"] = inimigos
-    return normalizada
+    return {**cena, "inimigos": normalizados}
 
 
 def criar_proxima_cena(cena: dict[str, Any], personagem: dict[str, Any]) -> dict[str, Any] | None:
     if not cena.get("encerrada") or cena.get("objetivo") != "derrotar:rato_01":
         return None
     proxima = criar_cena_atual(personagem)
-    cobra = {"id": "cobra_margem_01", "nome": "Cobra-d'água", "tipo": "inimigo", "defesa": 12, "protecao": 1, "coracoes": {"atual": 5, "maximo": 5}, "nivel": 1, "atributos": {"pulo": 2, "acaso": 1}}
+    cobra = {"id": "cobra_margem_01", "nome": "Cobra-d'água", "tipo": "inimigo", "defesa": 12, "protecao": 1, "coracoes": {"atual": 5, "maximo": 5}, "nivel": 1, "atributos": {"pulo": 2, "acaso": 1}, "ataque": {"atributo_id": "pulo", "dano": 1}}
     proxima.update(
         inimigos=[cobra],
         objetivo="derrotar:cobra_margem_01",

@@ -280,7 +280,8 @@ def jogo_campanha(request, pk):
     personagem = ficha.para_estado_motor()
     cena_salva = campanha.estado_jogo.get('cena')
     cena = normalizar_cena_por_objetivo(
-        cena_salva or criar_cena_campanha(personagem, campanha.cenario_inicial)
+        cena_salva or criar_cena_campanha(personagem, campanha.cenario_inicial),
+        campanha.cenario_inicial,
     )
     _adicionar_npcs_do_banco(campanha, cena)
     if cena_salva is not None and cena != cena_salva:
@@ -483,7 +484,8 @@ def turno_campanha(request):
     personagem = ficha.para_estado_motor()
     cena_salva = estado.get('cena')
     cena = normalizar_cena_por_objetivo(
-        cena_salva or criar_cena_campanha(personagem, campanha.cenario_inicial)
+        cena_salva or criar_cena_campanha(personagem, campanha.cenario_inicial),
+        campanha.cenario_inicial,
     )
     _adicionar_npcs_do_banco(campanha, cena)
     if cena_salva is not None and cena != cena_salva:
@@ -508,7 +510,11 @@ def turno_campanha(request):
             'id': pedido.requisicao_id, 'pedido': pedido.to_json_payload(), 'texto': texto,
         }
         campanha.save(update_fields=('estado_jogo',))
-        return JsonResponse({'rolagens': [], **_estado_campanha(campanha, ficha, cena)})
+        return JsonResponse({
+            'rolagens': [],
+            'reacoes_inimigos': [],
+            **_estado_campanha(campanha, ficha, cena),
+        })
 
     historico = estado.get('historico', [])
     resultado.abertura = campanha.abertura
@@ -582,6 +588,9 @@ def turno_campanha(request):
     return JsonResponse({
         'rolagens': [r['dado_escolhido'] for r in testes],
         'totais_testes': [r.get('total') for r in testes],
+        'reacoes_inimigos': [
+            reacao.model_dump(mode='json') for reacao in resultado.reacoes_inimigos
+        ],
         **_estado_campanha(campanha, ficha, cena_atualizada, narracao),
     })
 
@@ -621,7 +630,13 @@ def turno_demo(request):
         for rolagem in resultado.rolagens
         if rolagem.get('executada') and rolagem.get('dado_escolhido') is not None
     ]
-    resposta = {'rolagens': rolagens, 'narracao': narracao}
+    resposta = {
+        'rolagens': rolagens,
+        'narracao': narracao,
+        'reacoes_inimigos': [
+            reacao.model_dump(mode='json') for reacao in resultado.reacoes_inimigos
+        ],
+    }
     request.session['jogo_demo'] = {
         'personagem': resultado.estado_atualizado['personagem'],
         'cena': resultado.estado_atualizado['cena'],

@@ -1,6 +1,7 @@
 {
   "id": "obsidiana",
   "nome": "Espinha de Obsidiana",
+  "texto_card": "Uma visão de luz, um nome: Kon.",
   "resumo_curto": "Depois de uma visão junto a uma árvore brilhante na Fenda do Meio, o aventureiro macaco chega perto de um vilarejo. Uma moradora conhece o nome Kon e aponta para Vesper.",
   "abertura": "Na visão, uma figura de luz diz a {personagem}: “Eu lhe dou o poder, mas a decisão é sua. Fale com o Kon.” Quando a visão termina, {personagem} sai de dentro de uma árvore brilhante; galhos se amarram ao seu corpo e a árvore vira pó. Agora ele está na Fenda do Meio, perto de um vilarejo. Uma moradora diz que já ouviu o nome Kon e aponta para Vesper. O poder ainda pode ser aceito, se você escolher. O que você faz?",
   "local_atual": "Fenda do Meio, perto do vilarejo",

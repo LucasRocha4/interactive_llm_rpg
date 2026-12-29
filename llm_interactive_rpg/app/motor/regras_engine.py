@@ -10,6 +10,7 @@ from ..pipeline.schemas import (
     PERGUNTA_ESCLARECIMENTO_SEGURA,
     MotivoBloqueio,
     PedidoMotor,
+    ResultadoReacaoInimigo,
     ResultadoMotor,
     ResultadoRolagem,
 )
@@ -228,9 +229,9 @@ class MotorRegras:
         raise EsclarecimentoNecessario("Alvo inexistente ou nao informado.")
 
     @staticmethod
-    def _defesa(alvo: dict[str, Any]) -> int:
+    def _defesa(alvo: dict[str, Any], *, eh_personagem: bool = False) -> int:
         defesa = alvo.get("defesa")
-        if defesa is None and alvo.get("tipo") == "macaco":
+        if defesa is None and (eh_personagem or alvo.get("tipo") == "macaco"):
             defesa = 10 + MotorRegras._atributo(alvo, "pulo")
         if not isinstance(defesa, int):
             raise EsclarecimentoNecessario("Defesa do alvo nao informada.")
@@ -320,6 +321,74 @@ class MotorRegras:
                     fatos.append(fato)
         efeitos = ["Mancada: o narrador descreve um efeito comico."] if rolagem.mancada else []
         return ResultadoMotor(status="executado", sucesso=sucesso, rolagem=rolagem, dano_bruto=bruto, protecao_aplicada=aplicado, dano_final=final, efeitos=efeitos, alteracoes_personagem=alteracoes)
+
+    def _reagir_inimigos(
+        self,
+        personagem: dict[str, Any],
+        cena: dict[str, Any],
+        resultado: ResultadoMotor,
+    ) -> None:
+        if (
+            personagem.get("coracoes", {}).get("atual", 0) <= 0
+            or "morto" in personagem.get("condicoes", [])
+        ):
+            return
+
+        inimigos_hostis = []
+        for inimigo in cena.get("inimigos", []):
+            coracoes = inimigo.get("coracoes", {})
+            if not isinstance(coracoes, dict) or coracoes.get("atual", 0) <= 0:
+                continue
+            ataque = inimigo.get("ataque")
+            if ataque is None:
+                continue
+            if not isinstance(ataque, dict):
+                raise ValueError(f"Ataque inválido para o inimigo {inimigo.get('id')!r}.")
+            atributo_id = ataque.get("atributo_id")
+            dano = ataque.get("dano")
+            atributos = inimigo.get("atributos", {})
+            atributo = (
+                atributos.get(atributo_id)
+                if isinstance(atributo_id, str) and isinstance(atributos, dict)
+                else None
+            )
+            if (
+                not isinstance(atributo_id, str)
+                or atributo_id not in {"garra", "manha", "pulo", "acaso"}
+                or type(dano) is not int
+                or dano < 0
+                or type(atributo) is not int
+            ):
+                raise ValueError(f"Ataque inválido para o inimigo {inimigo.get('id')!r}.")
+            inimigos_hostis.append((inimigo, atributo, dano))
+
+        if not inimigos_hostis:
+            return
+
+        defesa = self._defesa(personagem, eh_personagem=True)
+        protecao = sum(
+            self.equipamentos.get(equipamento, {}).get("protecao") or 0
+            for equipamento in personagem.get("equipamentos", [])
+        ) + personagem.get("protecao_temporaria", 0)
+
+        for inimigo, atributo, dano in inimigos_hostis:
+            rolagem = self.rolar_teste(atributo, defesa)
+            sucesso = self._sucesso(rolagem)
+            bruto = aplicado = final = 0
+            if sucesso:
+                bruto, aplicado, final = self.calcular_dano(dano, protecao, rolagem.critico)
+                self.aplicar_dano(personagem, final)
+            resultado.reacoes_inimigos.append(ResultadoReacaoInimigo(
+                inimigo_id=str(inimigo.get("id", "")),
+                inimigo_nome=str(inimigo.get("nome", inimigo.get("id", "Inimigo"))),
+                sucesso=sucesso,
+                rolagem=rolagem,
+                dano_bruto=bruto,
+                protecao_aplicada=aplicado,
+                dano_final=final,
+            ))
+            if personagem["coracoes"]["atual"] <= 0:
+                break
 
     def _dificuldade_contextual(self, criador: dict[str, Any] | None, executor: dict[str, Any], atributo: str) -> int:
         if criador is None:
@@ -639,7 +708,14 @@ class MotorRegras:
             rolagem.setdefault("valor_natural", rolagem.get("dado_escolhido"))
             rolagem.setdefault("modificadores", rolagem.get("modificador", 0))
             rolagem.setdefault("dt", rolagem.get("alvo_numero"))
-            rolagem.setdefault("resultado", "sucesso" if resultado.sucesso else "falha")
+            natural = rolagem.get("valor_natural")
+            total = rolagem.get("total")
+            dt = rolagem.get("dt")
+            sucesso_rolagem = (
+                natural == 20
+                or (natural != 1 and isinstance(total, int) and isinstance(dt, int) and total >= dt)
+            )
+            rolagem.setdefault("resultado", "sucesso" if sucesso_rolagem else "falha")
         alteracoes_personagem = self._diff_dict(personagem_antes, personagem_depois)
         alteracoes_cena = self._diff_dict(cena_antes, cena_depois)
         condicoes_antes = set(personagem_antes.get("condicoes", []))
@@ -663,6 +739,9 @@ class MotorRegras:
             "alteracoes_personagem": list(resultado.alteracoes_personagem),
             "efeitos_aplicados": sorted(condicoes_depois - condicoes_antes),
             "efeitos_expirados": sorted(condicoes_antes - condicoes_depois),
+            "reacoes_inimigos": [
+                reacao.model_dump(mode="json") for reacao in resultado.reacoes_inimigos
+            ],
             "estado_alterado": alteracoes_personagem or alteracoes_cena,
         }
         fatos = list(resultado.efeitos)
@@ -730,6 +809,7 @@ class MotorRegras:
             if resultado.status == "executado":
                 if resultado.rolagem and resultado.rolagem.mancada and not any("Mancada" in efeito for efeito in resultado.efeitos):
                     resultado.efeitos.append("Mancada: o narrador descreve um efeito comico.")
+                self._reagir_inimigos(personagem_copia, cena, resultado)
                 self._avancar(personagem_copia, cena)
                 _sincronizar(personagem, personagem_copia)
                 _sincronizar(cena_original, cena)
@@ -758,5 +838,8 @@ class MotorRegras:
                 resultado, pedido, personagem_antes, cena_antes, personagem, cena_original
             )
             return finalizado
+        except ValueError:
+            self.rng.setstate(estado_rng)
+            raise
         finally:
             self._rolagens_da_execucao = None

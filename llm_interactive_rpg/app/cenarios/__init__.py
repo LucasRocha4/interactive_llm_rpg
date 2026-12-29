@@ -32,7 +32,10 @@ def listar_cenarios() -> list[dict[str, str]]:
             "id": cenario["id"],
             "nome": cenario["nome"],
             "resumo_curto": cenario["resumo_curto"],
+            "texto_card": cenario["texto_card"],
         })
+    ordem = ["auria", "vesper", "obsidiana"]
+    cenarios.sort(key=lambda c: ordem.index(c["id"]) if c["id"] in ordem else len(ordem))
     return cenarios
 
 

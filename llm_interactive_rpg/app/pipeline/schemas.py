@@ -93,6 +93,16 @@ class ResultadoRolagem(ModeloEstrito):
     mancada: bool = False
 
 
+class ResultadoReacaoInimigo(ModeloEstrito):
+    inimigo_id: str
+    inimigo_nome: str
+    sucesso: bool
+    rolagem: ResultadoRolagem
+    dano_bruto: int = 0
+    protecao_aplicada: int = 0
+    dano_final: int = 0
+
+
 class MotivoBloqueio(ModeloEstrito):
     codigo: str
     detalhe: str
@@ -110,6 +120,7 @@ class ResultadoMotor(ModeloEstrito):
     motivo_bloqueio: MotivoBloqueio | None = None
     acao_executada: str = ""
     rolagens: list[dict[str, Any]] = Field(default_factory=list)
+    reacoes_inimigos: list[ResultadoReacaoInimigo] = Field(default_factory=list)
     impacto_mecanico: dict[str, Any] = Field(default_factory=dict)
     fatos_para_narracao: list[str] = Field(default_factory=list)
     estado_atualizado: dict[str, Any] = Field(default_factory=dict)
