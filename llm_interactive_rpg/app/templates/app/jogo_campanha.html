@@ -91,6 +91,7 @@
                     </button>
                     <p id="resultadoDado" class="resultado-dado" aria-live="polite">Aguardando uma rolagem</p>
                     <button type="submit" id="btnEnviar" class="btn-enviar">Enviar ação <span aria-hidden="true">↗</span></button>
+                    <button type="button" id="btnAceitarPoder" class="btn-enviar" hidden>Aceitar o poder — custa 1 de infecção</button>
                     <p id="feedbackEnvio" class="feedback-envio" role="status" aria-live="polite"></p>
                 </div>
             </form>
@@ -121,6 +122,8 @@
                     <p class="medidor-nota">Ao chegar a 5, a Praga causa morte e zumbificação.</p>
                 </div>
 
+                <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">◈</span><span>Ouro</span></div><div id="valorOuro">{{ ficha.ouro }}</div></div>
+                <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">⌁</span><span>Dívida</span></div><div id="valorDivida">{{ ficha.divida }}</div></div>
                 <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">⚒</span><span>Equipamento</span></div><div id="equipamento">Machado de pedra</div></div>
                 <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">◉</span><span>Condição</span></div><div id="condicao">Em pé</div></div>
                 <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">✧</span><span>Técnica</span></div><div id="tecnica">Bater no Peito</div></div>
@@ -142,6 +145,13 @@
                     {% for inimigo in estado_inicial.inimigos %}<div class="inimigo{% if forloop.first %} alvo-atual{% endif %}"><span class="inimigo-nome">{{ inimigo.nome }}</span><span class="inimigo-estado">{{ inimigo.coracoes.atual }}/{{ inimigo.coracoes.maximo }} corações</span></div>{% empty %}<p>Nenhuma ameaça próxima.</p>{% endfor %}
                 </div></div>
             </section>
+
+            <section class="painel inimigos" aria-label="Pessoas na cena">
+                <div class="painel-titulo"><h2 class="rotulo">Pessoas na cena</h2><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoNpcs" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
+                <div id="conteudoNpcs" class="conteudo-recolhivel"><div id="listaNpcs">
+                    {% for npc in estado_inicial.npcs %}<div class="inimigo"><span class="inimigo-nome">{{ npc.nome }}</span><span class="inimigo-estado">{{ npc.descricao }}</span></div>{% empty %}<p>Ninguém mais está na cena.</p>{% endfor %}
+                </div></div>
+            </section>
         </aside>
     </main>
 
@@ -152,6 +162,16 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
             </button>
             <h2 id="tituloContexto">Primeiro Contexto</h2>
+            <div class="contexto-campo">
+                <label for="seletorCenario">Cenário inicial</label>
+                <select id="seletorCenario">
+                    <option value="">Criar uma abertura livre</option>
+                    {% for cenario in cenarios %}
+                        <option value="{{ cenario.id }}" data-resumo="{{ cenario.resumo_curto }}">{{ cenario.nome }}</option>
+                    {% endfor %}
+                </select>
+                <p id="resumoCenario" class="ajuda" aria-live="polite"></p>
+            </div>
             <div class="contexto-campo">
                 <label for="inputContexto" class="so-leitor">Contexto inicial da história</label>
                 <textarea id="inputContexto" class="contexto-input" rows="8" autofocus placeholder="Descreva como a história começa. Exemplo:&#10;“Bongo acorda ao anoitecer numa clareira à beira do rio. A lua está alta, a mata está em silêncio e há sinais da Praga nas árvores próximas. Um rato selvagem observa de longe, pronto para atacar.”"></textarea>

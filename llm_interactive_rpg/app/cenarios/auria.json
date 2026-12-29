@@ -1,0 +1,51 @@
+{
+  "id": "auria",
+  "nome": "Reino de Auria",
+  "resumo_curto": "O aventureiro macaco terminou uma expedição e está na taverna de Auria. Recebeu três peças de ouro, deve cinquenta peças à casa e o taverneiro ofereceu uma escolta de carga até a Fenda do Meio, com pagamento na entrega.",
+  "abertura": "{personagem} termina uma aventura na taverna do Reino de Auria. O taverneiro paga as três peças de ouro prometidas, lembra que a dívida da casa ainda soma cinquenta e oferece uma nova missão: escoltar uma carga até a Fenda do Meio por oito peças, pagas na entrega. A carga está pronta junto à porta. O que você faz?",
+  "local_atual": "Taverna do Reino de Auria",
+  "ambiente": "ruinas",
+  "saldo_inicial": {
+    "ouro": 3,
+    "divida": 50
+  },
+  "inimigos": [],
+  "npcs": [
+    {
+      "id": "taverneiro_auria",
+      "nome": "Taverneiro de Auria",
+      "tipo": "npc",
+      "descricao": "O dono da taverna que oferece trabalhos de escolta."
+    }
+  ],
+  "locais": [
+    {
+      "id": "taverna_auria",
+      "nome": "Taverna do Reino de Auria"
+    },
+    {
+      "id": "fenda_do_meio",
+      "nome": "Fenda do Meio"
+    }
+  ],
+  "objetos": [
+    {
+      "id": "carga_auria",
+      "nome": "Carga para a Fenda do Meio",
+      "tipo": "objeto"
+    }
+  ],
+  "objetivo": {
+    "id": "entregar_carga",
+    "descricao": "Escoltar a carga até a Fenda do Meio.",
+    "conclusao": {
+      "tipo": "mover",
+      "alvo_id": "fenda_do_meio"
+    },
+    "pre_requisitos": []
+  },
+  "recompensa": {
+    "ouro": 8
+  },
+  "segredos": []
+}

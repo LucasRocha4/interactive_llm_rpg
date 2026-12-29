@@ -94,10 +94,19 @@ def carregar_ids_validos() -> dict[str, list[str]]:
     return ids
 
 
-def criar_cena_atual(personagem: dict[str, Any]) -> dict[str, Any]:
+def metadados_cena() -> dict[str, Any]:
     ids = carregar_ids_validos()
     with (REGRAS_ROOT / "tabela_itens.json").open(encoding="utf-8") as arquivo:
         categorias_itens = list(json.load(arquivo))
+    return {
+        "acoes_validas": ids["acoes"] + ["levantar", "recolher_pedras", "dormir", "encerrar_cena", "equipar"],
+        "tecnicas_validas": ids["tecnicas"],
+        "equipamentos_validos": ids["equipamentos"],
+        "categorias_itens": categorias_itens,
+    }
+
+
+def criar_cena_atual(personagem: dict[str, Any]) -> dict[str, Any]:
     return {
         "inimigos": [
             {"id": "rato_01", "nome": "Rato Selvagem", "tipo": "inimigo", "defesa": 10, "protecao": 0, "coracoes": {"atual": 4, "maximo": 4}, "nivel": 1, "atributos": {"pulo": 1, "acaso": 1}},
@@ -114,10 +123,7 @@ def criar_cena_atual(personagem: dict[str, Any]) -> dict[str, Any]:
             {"id": "pedra_01", "nome": "Pedra"},
             {"id": "barril_01", "nome": "Barril"},
         ],
-        "acoes_validas": ids["acoes"] + ["levantar", "recolher_pedras", "dormir", "encerrar_cena", "equipar"],
-        "tecnicas_validas": ids["tecnicas"],
-        "equipamentos_validos": ids["equipamentos"],
-        "categorias_itens": categorias_itens,
+        **metadados_cena(),
         "objetivo": "derrotar:rato_01",
         "fatos": [],
         "abertura_transicao": False,

@@ -34,7 +34,8 @@ const el = {
     barraInfeccao: $('barraInfeccao'), valorInfeccao: $('valorInfeccao'),
     equipamento: $('equipamento'), condicao: $('condicao'), tecnica: $('tecnica'),
     pelagem: $('pelagem'), oficio: $('oficio'), defeito: $('defeito'),
-    inventario: $('listaInventario'), inimigos: $('listaInimigos'),
+    inventario: $('listaInventario'), inimigos: $('listaInimigos'), npcs: $('listaNpcs'),
+    ouro: $('valorOuro'), divida: $('valorDivida'), btnAceitarPoder: $('btnAceitarPoder'),
     atributos: { garra: $('atributoGarra'), manha: $('atributoManha'), pulo: $('atributoPulo'), acaso: $('atributoAcaso') },
 };
 
@@ -136,6 +137,12 @@ function mostrarInventario(itens) {
 }
 
 function mostrarInimigos(lista) {
+    if (!lista.length) {
+        const vazio = document.createElement('p');
+        vazio.textContent = 'Nenhuma ameaça próxima.';
+        el.inimigos.replaceChildren(vazio);
+        return;
+    }
     el.inimigos.replaceChildren(...lista.map((i, indice) => {
         const c = i.coracoes;
         const estado = c && typeof c === 'object' ? `${c.atual}/${c.maximo} corações` : (i.estado || '');
@@ -143,6 +150,21 @@ function mostrarInimigos(lista) {
         const critico = i.critico === true || (Number.isFinite(vidaAtual) && vidaAtual <= 1);
         return linha(`inimigo${indice === 0 ? ' alvo-atual' : ''}${critico ? ' ameaca-critica' : ''}`, span(textoHumano(i.nome), 'inimigo-nome'), span(estado, 'inimigo-estado'));
     }));
+}
+
+function mostrarNpcs(lista) {
+    if (!Array.isArray(lista) || !el.npcs) return;
+    if (!lista.length) {
+        const vazio = document.createElement('p');
+        vazio.textContent = 'Ninguém mais está na cena.';
+        el.npcs.replaceChildren(vazio);
+        return;
+    }
+    el.npcs.replaceChildren(...lista.map((npc) => linha(
+        'inimigo',
+        span(textoHumano(npc.nome), 'inimigo-nome'),
+        span(npc.descricao || npc.local || '', 'inimigo-estado'),
+    )));
 }
 
 function atualizarComTransicao(elemento, texto) {
@@ -197,6 +219,10 @@ function mostrarResposta(dados, { adiarNarracao = false } = {}) {
     if (dados.objetivo !== undefined) el.objetivo.textContent = dados.objetivo;
     if (dados.personagem) mostrarPersonagem(dados.personagem);
     if (Array.isArray(dados.inimigos)) mostrarInimigos(dados.inimigos);
+    if (Array.isArray(dados.npcs)) mostrarNpcs(dados.npcs);
+    if (dados.ouro !== undefined) el.ouro.textContent = String(dados.ouro);
+    if (dados.divida !== undefined) el.divida.textContent = String(dados.divida);
+    if (dados.poder_disponivel !== undefined) el.btnAceitarPoder.hidden = !dados.poder_disponivel;
     if (Array.isArray(dados.ultimas_acoes)) mostrarUltimasAcoes(dados.ultimas_acoes);
     const ambiente = dados.ambiente ?? dados.tipo_ambiente ?? dados.environment;
     if (ambiente !== undefined) configurarAtmosfera(ambiente);
@@ -344,6 +370,7 @@ function atualizarBotoes() {
     el.dado.disabled = enviando || !rolagemPendente;
     el.btnEnviar.disabled = enviando || Boolean(rolagemPendente);
     el.input.readOnly = enviando || Boolean(rolagemPendente);
+    el.btnAceitarPoder.disabled = enviando || Boolean(rolagemPendente);
 }
 
 async function animarRolagem(numero, total) {
@@ -599,6 +626,7 @@ function criarDado3D() {
 const modal = {
     dialog: $('modalContexto'), form: $('formContexto'), input: $('inputContexto'), aviso: $('avisoContexto'),
     btnIa: $('btnGerarContexto'), btnComecar: $('btnComecar'), btnFechar: $('btnFecharContexto'),
+    seletor: $('seletorCenario'), resumo: $('resumoCenario'),
 };
 let gerandoContexto = false;
 let iniciandoHistoria = false;
@@ -607,8 +635,18 @@ function atualizarBotoesContexto() {
     const ocupado = gerandoContexto || iniciandoHistoria;
     modal.btnIa.disabled = ocupado;
     modal.btnComecar.disabled = ocupado;
+    modal.seletor.disabled = ocupado;
     modal.input.readOnly = ocupado;
     modal.btnIa.classList.toggle('gerando', gerandoContexto);
+}
+
+function atualizarSelecaoCenario() {
+    const opcao = modal.seletor.selectedOptions[0];
+    const fixo = Boolean(modal.seletor.value);
+    modal.resumo.textContent = fixo ? (opcao.dataset.resumo || '') : '';
+    modal.input.hidden = fixo;
+    modal.input.previousElementSibling.hidden = fixo;
+    modal.btnIa.hidden = fixo;
 }
 
 function abrirContexto() {
@@ -632,7 +670,11 @@ async function gerarContextoComIa() {
     atualizarBotoesContexto();
     modal.aviso.textContent = 'Gerando contexto…';
     try {
-        const dados = await iniciarNoServidor({ campanha_id: campanhaId, tema_inicial: modal.input.value.trim() });
+        const dados = await iniciarNoServidor({
+            campanha_id: campanhaId,
+            cenario_id: modal.seletor.value,
+            tema_inicial: modal.input.value.trim(),
+        });
         mostrarResposta(dados);
         document.body.dataset.contextoIniciado = 'true';
         fecharContexto();
@@ -651,7 +693,11 @@ async function comecarHistoria() {
     iniciandoHistoria = true;
     atualizarBotoesContexto();
     try {
-        const dados = await iniciarNoServidor({ campanha_id: campanhaId, tema_inicial: tema });
+        const dados = await iniciarNoServidor({
+            campanha_id: campanhaId,
+            cenario_id: modal.seletor.value,
+            tema_inicial: tema,
+        });
         mostrarResposta(dados);
         document.body.dataset.contextoIniciado = 'true';
         fecharContexto();
@@ -664,6 +710,7 @@ async function comecarHistoria() {
 }
 
 modal.btnIa.addEventListener('click', gerarContextoComIa);
+modal.seletor.addEventListener('change', atualizarSelecaoCenario);
 modal.btnFechar.addEventListener('click', fecharContexto);
 modal.dialog.addEventListener('close', () => document.body.classList.remove('com-modal'));
 modal.form.addEventListener('submit', (evento) => {
@@ -675,6 +722,26 @@ modal.input.addEventListener('keydown', (evento) => {
     if (evento.key === 'Enter' && (evento.ctrlKey || evento.metaKey) && !evento.isComposing) {
         evento.preventDefault();
         modal.form.requestSubmit();
+    }
+});
+el.btnAceitarPoder.addEventListener('click', async () => {
+    if (enviando || rolagemPendente) return;
+    enviando = true;
+    atualizarBotoes();
+    el.feedback.textContent = 'Aceitando o poder…';
+    el.feedback.classList.add('visivel');
+    try {
+        const dados = await enviarParaServidor({
+            campanha_id: campanhaId,
+            escolha_cenario: 'aceitar_poder',
+        });
+        mostrarResposta(dados);
+        el.feedback.textContent = '✓ Escolha registrada';
+    } catch (erro) {
+        el.aviso.textContent = erro.message || 'Não foi possível registrar a escolha.';
+    } finally {
+        enviando = false;
+        atualizarBotoes();
     }
 });
 
@@ -773,6 +840,7 @@ Promise.all([import('three'), import('three/addons/environments/RoomEnvironment.
     console.warn('Dado 3D indisponível, usando o dado simples.', erro);
 });
 
+atualizarSelecaoCenario();
 if (document.body.dataset.contextoIniciado !== 'true') abrirContexto();
 
 const estadoInicial = document.getElementById('estadoInicial');

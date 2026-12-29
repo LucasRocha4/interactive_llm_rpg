@@ -43,6 +43,8 @@ class Character(models.Model):
     pelagem_id = models.CharField(max_length=60)
     oficio_id = models.CharField(max_length=60)
     defeito_id = models.CharField(max_length=60)
+    ouro = models.PositiveIntegerField(default=0)
+    divida = models.PositiveIntegerField(default=0)
 
     # {"garra": 3, "manha": 1, "pulo": 3, "acaso": 1}
     atributos = models.JSONField(default=dict, blank=True)
@@ -210,6 +212,8 @@ class Character(models.Model):
                 "pelagem_id": self.pelagem_id,
                 "oficio_id": self.oficio_id,
                 "defeito_id": self.defeito_id,
+                "ouro": self.ouro,
+                "divida": self.divida,
                 "atributos": dict(self.atributos),
                 "coracoes": dict(self.coracoes),
                 "infeccao": dict(self.infeccao),

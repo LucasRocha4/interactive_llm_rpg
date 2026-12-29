@@ -114,5 +114,6 @@ class ResultadoMotor(ModeloEstrito):
     fatos_para_narracao: list[str] = Field(default_factory=list)
     estado_atualizado: dict[str, Any] = Field(default_factory=dict)
     abertura: str = ""
+    resumo_cenario: str = ""
     alvo_narrativo: str = ""
     historico_narrativo: list[dict[str, Any]] = Field(default_factory=list)

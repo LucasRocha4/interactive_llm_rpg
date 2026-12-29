@@ -14,6 +14,7 @@ class Campaign(models.Model):
     )
     nome = models.CharField(max_length=120)
     descricao = models.TextField(blank=True)
+    cenario_inicial = models.CharField(max_length=32, blank=True)
     tema_inicial = models.CharField(max_length=300, blank=True)
     abertura = models.TextField(blank=True)
     estado_jogo = models.JSONField(default=dict, blank=True)
