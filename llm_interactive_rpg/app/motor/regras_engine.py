@@ -76,8 +76,13 @@ class MotorRegras:
     def rolar_teste(
         self, atributo_valor: int, alvo_numero: int, vantagem: bool = False,
         desvantagem: bool = False, rng: random.Random | None = None,
+        *, rolagem_de_jogador: bool = True,
     ) -> ResultadoRolagem:
-        if self.aguardar_rolagem and self._rolagens_da_execucao is not None:
+        if (
+            rolagem_de_jogador
+            and self.aguardar_rolagem
+            and self._rolagens_da_execucao is not None
+        ):
             raise RolagemNecessaria
         gerador = rng if rng is not None else self.rng
         dados = [gerador.randint(1, 20) for _ in range(2 if vantagem != desvantagem else 1)]
@@ -87,7 +92,7 @@ class MotorRegras:
             modificador=atributo_valor, total=escolhido + atributo_valor,
             alvo_numero=alvo_numero, critico=escolhido == 20, mancada=escolhido == 1,
         )
-        if self._rolagens_da_execucao is not None:
+        if rolagem_de_jogador and self._rolagens_da_execucao is not None:
             self._rolagens_da_execucao.append(resultado)
         return resultado
 
@@ -372,7 +377,9 @@ class MotorRegras:
         ) + personagem.get("protecao_temporaria", 0)
 
         for inimigo, atributo, dano in inimigos_hostis:
-            rolagem = self.rolar_teste(atributo, defesa)
+            rolagem = self.rolar_teste(
+                atributo, defesa, rolagem_de_jogador=False,
+            )
             sucesso = self._sucesso(rolagem)
             bruto = aplicado = final = 0
             if sucesso:
