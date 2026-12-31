@@ -1,6 +1,7 @@
 import json
 import logging
 import uuid
+from copy import deepcopy
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -16,8 +17,10 @@ from .cenarios import (
     carregar_cenario,
     criar_cena_campanha,
     listar_cenarios,
+    migrar_cena_para_saidas,
     resumo_para_narrador,
 )
+from .motor.progressao import cena_usa_saidas, processar_progressao, texto_objetivo
 from .forms import CharacterForm, NomePersonagemForm, RegisterForm
 from .models import Campaign, Character
 from .models.catalogos import registros_por_id
@@ -25,6 +28,84 @@ from .models.catalogos import registros_por_id
 
 LOGGER = logging.getLogger(__name__)
 LIMITE_HISTORICO_CAMPANHA = 8
+TIPOS_DE_DESLOCAMENTO = {'mover', 'falar', 'investigar', 'outro'}
+
+
+def _status_missao(estado, cenario):
+    """Status da missão macro do cenário (compatível com campanhas salvas antes dele)."""
+    objetivo = cenario['objetivo']
+    status = estado.get('missoes', {}).get(objetivo['id'])
+    if status:
+        return status
+    if estado.get('flags', {}).get('objetivo_concluido'):
+        return 'concluida'
+    return objetivo.get('status_inicial', 'disponivel')
+
+
+def _pagar_recompensa(cenario, ficha, flags, fatos, fatos_narracao):
+    fato = f"cenario:{cenario['objetivo']['id']}"
+    if fato not in fatos:
+        fatos.append(fato)
+    flags['objetivo_concluido'] = True
+    if not flags.get('recompensa_paga'):
+        ficha.ouro += cenario['recompensa']['ouro']
+        flags['recompensa_paga'] = True
+        ficha.save(update_fields=('ouro',))
+        if cenario['recompensa']['ouro']:
+            fatos_narracao.append('A recompensa da missão foi paga.')
+
+
+def _aplicar_progressao(campanha, ficha, estado, cena, cenario, *, sinais, destino):
+    """Roda a progressão (validar → sinais → missão → transição)."""
+    flags = estado.setdefault('flags', {})
+    missoes = estado.setdefault('missoes', {})
+    missoes.setdefault(cenario['objetivo']['id'], _status_missao(estado, cenario))
+    prog = processar_progressao(
+        cena=cena, cenario=cenario, missoes=missoes, flags=flags,
+        sinais=sinais, destino_cena_id=destino,
+    )
+    if prog.transicao_realizada:
+        campanha.local_atual = cena['local_atual']
+    fatos_narracao = []
+    if prog.missao_concluida:
+        _pagar_recompensa(cenario, ficha, flags, cena.setdefault('fatos', []), fatos_narracao)
+    return prog, fatos_narracao
+
+
+def _anexar_progressao(resultado, prog, fatos_narracao):
+    resultado.cena_anterior = prog.cena_anterior
+    resultado.cena_atual = prog.cena_atual
+    resultado.transicao_realizada = prog.transicao_realizada
+    resultado.mudancas_missao = prog.mudancas_missao
+    resultado.pendencia_em_cena = prog.pendencia_em_cena
+    resultado.fatos_para_narracao += fatos_narracao
+
+
+def _resultado_de_progressao(prog, personagem, cena):
+    """ResultadoMotor de um turno de deslocamento, sem rolagem e em linguagem de mundo."""
+    from .pipeline.schemas import MotivoBloqueio, ResultadoMotor
+
+    base = {'estado_atualizado': {'personagem': personagem, 'cena': cena}}
+    if prog.motivo_bloqueio:
+        return ResultadoMotor(
+            status='bloqueado_condicao', sucesso=False, acao_executada='mover',
+            motivo_bloqueio=MotivoBloqueio(codigo='SAIDA_BLOQUEADA', detalhe=prog.motivo_bloqueio),
+            efeitos=[prog.motivo_bloqueio], fatos_para_narracao=[prog.motivo_bloqueio],
+            **base,
+        )
+    if not prog.transicao_realizada:
+        pergunta = 'Não ficou claro para onde você quer ir.'
+        return ResultadoMotor(
+            status='aguardando_esclarecimento', sucesso=False, acao_executada='mover',
+            efeitos=[pergunta], **base,
+        )
+    cena['turno'] = cena.get('turno', 0) + 1
+    return ResultadoMotor(
+        status='executado', sucesso=True, acao_executada='mover',
+        fatos_para_narracao=[f"Você deixa {prog.cena_anterior} e chega a {prog.cena_atual}."],
+        alvo_narrativo=prog.cena_atual or '',
+        **base,
+    )
 
 
 def _json_payload(request):
@@ -47,6 +128,8 @@ def _estado_campanha(campanha, ficha, cena, narracao=None):
     if campanha.cenario_inicial:
         cenario = carregar_cenario(campanha.cenario_inicial)
         objetivo_texto = (
+            texto_objetivo(cenario, _status_missao(estado, cenario))
+            if 'cenas' in cenario else
             'Objetivo da missão concluído.'
             if concluido else cenario['objetivo']['descricao']
         )
@@ -74,6 +157,10 @@ def _estado_campanha(campanha, ficha, cena, narracao=None):
         'local_atual': cena.get('local_atual') or campanha.local_atual or 'Clareira do Rio',
         'objetivo': objetivo_texto or (f'Derrotar {alvo_objetivo}' if alvo_objetivo else ''),
         'ambiente': cena.get('ambiente', 'floresta'),
+        'saidas': [
+            {'id': s['id'], 'nome': s.get('nome', ''), 'descricao': s.get('descricao', '')}
+            for s in cena.get('saidas', [])
+        ],
         'personagem': personagem,
         'inimigos': cena.get('inimigos', []),
         'npcs': cena.get('npcs', []),
@@ -139,7 +226,7 @@ def _atualizar_progresso_cenario(campanha, ficha, estado, cena, pedido, resultad
         alvo_id = pedido.parametros.alvo_id
         if pedido.tipo == 'mover':
             local = next((item for item in cena.get('locais', []) if item.get('id') == alvo_id), None)
-            if local:
+            if local and not cena_usa_saidas(cena):
                 cena['local_atual'] = local['nome']
                 campanha.local_atual = local['nome']
 
@@ -147,7 +234,8 @@ def _atualizar_progresso_cenario(campanha, ficha, estado, cena, pedido, resultad
         gatilho = objetivo['conclusao']
         pre_requisitos_ok = all(requisito in fatos for requisito in objetivo.get('pre_requisitos', []))
         if (
-            not flags.get('objetivo_concluido')
+            gatilho['tipo'] != 'chegar'
+            and not flags.get('objetivo_concluido')
             and pedido.tipo == gatilho['tipo']
             and alvo_id == gatilho['alvo_id']
             and pre_requisitos_ok
@@ -427,6 +515,7 @@ def iniciar_jogo(request):
                 'poder_aceito': False,
                 'conclave_respeito': False,
             },
+            'missoes': {cenario['objetivo']['id']: cenario['objetivo'].get('status_inicial', 'disponivel')},
         }
         campanha.save(update_fields=(
             'cenario_inicial', 'local_atual', 'tema_inicial', 'abertura', 'estado_jogo',
@@ -551,10 +640,13 @@ def turno_campanha(request):
         cena_salva or criar_cena_campanha(personagem, campanha.cenario_inicial),
         campanha.cenario_inicial,
     )
+    migrou = campanha.cenario_inicial and migrar_cena_para_saidas(cena, campanha.cenario_inicial)
     _adicionar_npcs_do_banco(campanha, cena)
-    if cena_salva is not None and cena != cena_salva:
+    if migrou or (cena_salva is not None and cena != cena_salva):
         estado['cena'] = cena
         campanha.save(update_fields=('estado_jogo',))
+    cenario = carregar_cenario(campanha.cenario_inicial) if cena_usa_saidas(cena) else None
+    prog = None
     try:
         if rolar:
             texto = pendencia['texto']
@@ -562,9 +654,24 @@ def turno_campanha(request):
         else:
             intent = interpretar_acao(texto, personagem, cena)
             pedido = montar_pedido_motor(intent, uuid.uuid4().hex)
-        resultado = despachar_para_motor(
-            pedido, personagem, cena, MotorRegras(aguardar_rolagem=not rolar),
-        )
+        destino = pedido.destino_cena_id
+        if cenario and destino is None and pedido.tipo == 'mover':
+            # O Parser pode ter devolvido a saída como alvo; só vale se for uma saída real.
+            candidato = pedido.parametros.alvo_id
+            destino = candidato if candidato in {s['id'] for s in cena['saidas']} else None
+        if cenario and not rolar and destino is not None and pedido.tipo in TIPOS_DE_DESLOCAMENTO:
+            # Turno de deslocamento: não há rolagem; a progressão decide tudo.
+            cena = deepcopy(cena)
+            prog, fatos_narracao = _aplicar_progressao(
+                campanha, ficha, estado, cena, cenario,
+                sinais=pedido.sinais_detectados, destino=destino,
+            )
+            resultado = _resultado_de_progressao(prog, personagem, cena)
+            _anexar_progressao(resultado, prog, fatos_narracao)
+        else:
+            resultado = despachar_para_motor(
+                pedido, personagem, cena, MotorRegras(aguardar_rolagem=not rolar),
+            )
     except Exception:
         LOGGER.exception('Falha ao processar ação da campanha.')
         return JsonResponse({'erro': 'Não foi possível processar sua ação.'}, status=503)
@@ -587,13 +694,19 @@ def turno_campanha(request):
         for entrada in historico if entrada['status'] == 'executado'
     ]
     if resultado.status == 'executado':
-        resultado.alvo_narrativo = next((
+        resultado.alvo_narrativo = resultado.alvo_narrativo or next((
             entidade['nome']
             for grupo in ('inimigos', 'npcs', 'locais', 'objetos')
             for entidade in cena.get(grupo, [])
             if entidade.get('id') == pedido.parametros.alvo_id and entidade.get('nome')
         ), '')
     cena_atualizada = resultado.estado_atualizado.get('cena', cena)
+    if cenario and prog is None and resultado.status == 'executado' and pedido.sinais_detectados:
+        prog, fatos_narracao = _aplicar_progressao(
+            campanha, ficha, estado, cena_atualizada, cenario,
+            sinais=pedido.sinais_detectados, destino=None,
+        )
+        _anexar_progressao(resultado, prog, fatos_narracao)
     personagem_atualizado = resultado.estado_atualizado.get('personagem', personagem)
     _atualizar_progresso_cenario(
         campanha, ficha, estado, cena_atualizada, pedido, resultado,

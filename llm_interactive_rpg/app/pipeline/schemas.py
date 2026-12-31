@@ -48,6 +48,10 @@ class IntentJogador(ModeloEstrito):
     vantagem: bool = False
     desvantagem: bool = False
     perguntas_pendentes: list[str] = Field(default_factory=list)
+    # ``intencao`` é a categoria da ação. Os campos abaixo são IDs semânticos
+    # escolhidos pelo Parser entre os listados na cena; o motor os valida.
+    sinais_detectados: list[str] = Field(default_factory=list)
+    destino_cena_id: str | None = None
 
 
 class ParametrosMotor(ModeloEstrito):
@@ -77,6 +81,8 @@ class PedidoMotor(ModeloEstrito):
     parametros: ParametrosMotor
     teste: TesteMotor
     perguntas_pendentes: list[str] = Field(default_factory=list)
+    sinais_detectados: list[str] = Field(default_factory=list)
+    destino_cena_id: str | None = None
 
     def to_json_payload(self) -> dict[str, object]:
         return self.model_dump(mode="json")
@@ -128,3 +134,9 @@ class ResultadoMotor(ModeloEstrito):
     resumo_cenario: str = ""
     alvo_narrativo: str = ""
     historico_narrativo: list[dict[str, Any]] = Field(default_factory=list)
+    # Progressão de cena e de missão, sempre em linguagem de mundo.
+    transicao_realizada: bool = False
+    cena_anterior: str | None = None
+    cena_atual: str | None = None
+    mudancas_missao: list[str] = Field(default_factory=list)
+    pendencia_em_cena: str | None = None

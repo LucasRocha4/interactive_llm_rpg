@@ -5,6 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from ..motor.progressao import aplicar_cena_do_cenario
 from ..pipeline.parser_ia import metadados_cena
 
 
@@ -63,7 +64,22 @@ def criar_cena_campanha(personagem: dict[str, Any], cenario_id: str = "") -> dic
         "turno": 0,
         "dia": 1,
     }
+    if "cenas" in cenario:
+        aplicar_cena_do_cenario(cena, cenario, cenario["cena_inicial"])
     return cena
+
+
+def migrar_cena_para_saidas(cena: dict[str, Any], cenario_id: str) -> bool:
+    """Leva cenas salvas antes do modelo de saídas para ele, sem perder o estado mecânico."""
+    if not cenario_id or cena.get("cena_id"):
+        return False
+    cenario = carregar_cenario(cenario_id)
+    if "cenas" not in cenario:
+        return False
+    local = next((l["id"] for l in cenario["locais"] if l["nome"] == cena.get("local_atual")), None)
+    destino = local if local in cenario["cenas"] else cenario["cena_inicial"]
+    aplicar_cena_do_cenario(cena, cenario, destino)
+    return True
 
 
 def resumo_para_narrador(cenario_id: str, flags: dict[str, Any]) -> str:

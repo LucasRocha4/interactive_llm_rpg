@@ -14,6 +14,7 @@ from google.genai import types
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
+from ..motor.progressao import contexto_para_parser
 from .modelos_gemini import MODELO_PARSER_PADRAO, gerar_com_fallback
 from .schemas import AlvoJogador, IntentJogador, PERGUNTA_ESCLARECIMENTO_SEGURA
 
@@ -228,9 +229,22 @@ def interpretar_acao(
         "Use levantar para tentar levantar, recolher_pedras para recolher uma pedra e dormir para descansar. "
         "Para arremessar um objeto da cena, use objeto_id para esse objeto e alvo.id para o alvo. "
         "Use equipar para transferir um equipamento do inventario; para Bolso Misterioso, preencha categoria_item com uma categoria disponivel. "
-        "Para um pedido de avançar de cena, use intencao mover e acao_id encerrar_cena. O motor verifica o objetivo. "
+        "Para um pedido de avançar de cena em cenas SEM saidas_disponiveis, use intencao mover e acao_id encerrar_cena. O motor verifica o objetivo. "
+        "Quando cena_atual tiver saidas_disponiveis, o jogador pode sair por qualquer uma delas a qualquer momento: "
+        "para qualquer deslocamento a outro lugar, use intencao mover e preencha destino_cena_id com o id da saida "
+        "que melhor corresponde ao que o jogador disse (inclusive por descricao, como 'carroca', 'rua', 'estrada'). "
+        "Nunca use encerrar_cena nesses casos. Se nenhuma saida corresponder, deixe destino_cena_id nulo. "
+        "Em sinais_detectados, devolva SOMENTE ids de sinais_de_estado_aceitos que o texto expressa, "
+        "interpretando o sentido e nao frases exatas: aceitar o trabalho com qualquer variacao ('aceito', 'to dentro', "
+        "'fechou, bora la', 'pode deixar comigo', 'pego minhas coisas e parto') emite o sinal de aceite; "
+        "recusar ('nao quero', 'deixa quieto', 'nao e problema meu') emite o sinal de recusa; "
+        "sair ou virar as costas ignorando a oferta, sem responder a ela, emite o sinal de ignorar. "
+        "Um unico texto pode ter sinais e destino ao mesmo tempo ('fechou, bora pra carroca'). "
+        "Ir simplesmente para um lugar sem dizer nada sobre a oferta nao exige sinal. "
+        "Nao invente ids de sinais nem de saidas; nao emita sinais por conta propria sem base no texto. "
         "Retorne exclusivamente o IntentJogador definido pelo response_schema.\n"
-        f"cena_atual={json.dumps({**cena, 'personagem': personagem}, ensure_ascii=False)}"
+        f"contexto_de_progressao={json.dumps(contexto_para_parser(cena), ensure_ascii=False)}\n"
+        f"cena_atual={json.dumps({**{k: v for k, v in cena.items() if k not in ('saidas', 'sinais_aceitos')}, 'personagem': personagem}, ensure_ascii=False)}"
     )
 
     client = cliente if cliente is not None else genai.Client(api_key=api_key)
@@ -264,6 +278,14 @@ def interpretar_acao(
         raise
 
     intent = _corrigir_arremesso_explicito(texto, intent)
+
+    if intent.intencao == "outro" and (intent.destino_cena_id or intent.sinais_detectados):
+        # Aceitar/recusar/ir a algum lugar é uma ação de jogo válida, não uma dúvida.
+        intent = intent.model_copy(update={
+            "intencao": "mover" if intent.destino_cena_id else "falar",
+            "acao_id": None,
+            "perguntas_pendentes": [],
+        })
 
     if intent.intencao == "outro" and intent.acao_id == "encerrar_cena":
         return IntentJogador(intencao="mover", acao_id="encerrar_cena", alvo=AlvoJogador(tipo="nenhum"))

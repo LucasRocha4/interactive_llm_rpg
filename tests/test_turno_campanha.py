@@ -81,12 +81,16 @@ class TestTurnoCampanha(TestCase):
             IntentJogador(intencao='mover', alvo=AlvoJogador(tipo='local', id='rio')),
             IntentJogador(intencao='investigar', alvo=AlvoJogador(tipo='objeto', id='barril_01')),
         ]
+        cena = criar_cena_atual(self.ficha.para_estado_motor())
+        self.campanha.estado_jogo = {'cena': cena}
+        self.campanha.save(update_fields=('estado_jogo',))
         narrador.side_effect = ['Você segue até o rio.', 'Você examina o barril.']
         primeira = self.enviar(acao='Vou para o <rio>')
         segunda = self.enviar(acao='Examino o barril')
         self.assertEqual(primeira.json()['narracao'], 'Você segue até o rio.')
         self.assertEqual(segunda.json()['narracao'], 'Você examina o barril.')
         self.assertIsNone(primeira.json()['rolagem_pendente'])
+        self.assertIsNone(segunda.json()['rolagem_pendente'])
         self.assertEqual(primeira.json()['rolagens'], [])
         self.assertEqual(self.estado()['cena']['turno'], 2)
         self.assertEqual(self.estado()['historico'][0]['texto'], 'Vou para o <rio>')
@@ -121,6 +125,10 @@ class TestTurnoCampanha(TestCase):
     @patch('app.pipeline.parser_ia.interpretar_acao')
     @patch('app.motor.regras_engine.random.Random.randint', return_value=14)
     def test_dado_so_rola_na_confirmacao_do_teste_pendente(self, sorteio, parser, narrador):
+        cena = criar_cena_atual(self.ficha.para_estado_motor())
+        cena['inimigos'][0]['coracoes']['atual'] = 20
+        self.campanha.estado_jogo = {'cena': cena}
+        self.campanha.save(update_fields=('estado_jogo',))
         parser.return_value = IntentJogador(
             intencao='atacar', acao_id='golpear',
             equipamento_id='machado_de_pedra', alvo=AlvoJogador(tipo='inimigo', id='rato_01'),
@@ -132,8 +140,10 @@ class TestTurnoCampanha(TestCase):
         pendencia = dados['rolagem_pendente']
         self.assertTrue(pendencia)
         self.assertEqual(dados['rolagens'], [])
+        self.assertEqual(dados['reacoes_inimigos'], [])
         self.assertEqual(dados['ultimas_acoes'], [])
         self.assertNotIn('historico', self.estado())
+        self.assertEqual(dados['inimigos'][0]['coracoes']['atual'], 20)
         sorteio.assert_not_called()
         narrador.assert_not_called()
 
@@ -146,19 +156,27 @@ class TestTurnoCampanha(TestCase):
         resolvida = self.enviar(rolagem_id=pendencia, rolagem=20)
         self.assertEqual(resolvida.status_code, 200)
         self.assertEqual(resolvida.json()['rolagens'], [14])
+        self.assertEqual(len(resolvida.json()['reacoes_inimigos']), 1)
+        self.assertEqual(
+            resolvida.json()['reacoes_inimigos'][0]['inimigo_id'],
+            'rato_01',
+        )
         self.assertEqual(resolvida.json()['ultimas_acoes'], ['Ataco o rato'])
         self.assertEqual(resolvida.json()['narracao'], 'O rato cambaleia.')
         self.assertIsNone(resolvida.json()['rolagem_pendente'])
         self.assertEqual(self.enviar(rolagem_id=pendencia).status_code, 409)
-        sorteio.assert_called_once_with(1, 20)
+        self.assertEqual(sorteio.call_count, 2)
         parser.assert_called_once()
         narrador.assert_called_once()
         estado = self.estado()
         self.assertEqual(estado['cena']['turno'], 1)
         coracoes = estado['cena']['inimigos'][0]['coracoes']['atual']
-        self.assertLess(coracoes, 4)
+        self.assertLess(coracoes, 20)
 
         parser.return_value = IntentJogador(intencao='mover', alvo=AlvoJogador(tipo='local', id='rio'))
         seguinte = self.enviar(acao='Vou para o rio')
         self.assertEqual(seguinte.json()['inimigos'][0]['coracoes']['atual'], coracoes)
+        self.assertIsNone(seguinte.json()['rolagem_pendente'])
+        self.assertEqual(seguinte.json()['rolagens'], [])
+        self.assertEqual(len(seguinte.json()['reacoes_inimigos']), 1)
         self.assertEqual(self.estado()['cena']['turno'], 2)

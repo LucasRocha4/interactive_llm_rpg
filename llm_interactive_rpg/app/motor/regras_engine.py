@@ -506,6 +506,9 @@ class MotorRegras:
         if acao == "encerrar_cena":
             if cena.get("encerrada"):
                 raise EsclarecimentoNecessario("A cena já foi encerrada.")
+            if cena.get("saidas") is not None:
+                # Cenas com saídas livres: sair é escolher um destino, nunca cumprir objetivo.
+                raise EsclarecimentoNecessario("Para onde voce quer ir?")
             objetivo = cena.get("objetivo")
             if not objetivo or objetivo not in cena.get("fatos", []):
                 raise EsclarecimentoNecessario("O objetivo da cena ainda nao foi concluido.")

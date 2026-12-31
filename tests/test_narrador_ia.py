@@ -7,7 +7,12 @@ from llm_interactive_rpg.app.pipeline.narrador_ia import (
     narrar_resultado,
     narrativa_fallback,
 )
-from llm_interactive_rpg.app.pipeline.schemas import MotivoBloqueio, ResultadoMotor
+from llm_interactive_rpg.app.pipeline.schemas import (
+    MotivoBloqueio,
+    ResultadoMotor,
+    ResultadoReacaoInimigo,
+    ResultadoRolagem,
+)
 
 
 def cliente_com_respostas(*respostas):
@@ -95,6 +100,29 @@ def _test_fallback_de_bloqueio_exibe_apenas_a_restricao():
     assert narrativa_fallback(resultado) == "A ação não aconteceu: Voce nao possui pedras."
 
 
+def _test_fallback_narra_reacao_de_inimigo_apos_acao_nao_hostil():
+    resultado = ResultadoMotor(
+        status="executado",
+        sucesso=True,
+        acao_executada="investigar",
+        reacoes_inimigos=[
+            ResultadoReacaoInimigo(
+                inimigo_id="javali",
+                inimigo_nome="Javali",
+                sucesso=True,
+                rolagem=ResultadoRolagem(executada=True, dado_escolhido=15),
+                dano_bruto=2,
+                dano_final=2,
+            ),
+        ],
+    )
+
+    narrativa = narrativa_fallback(resultado)
+
+    assert "Javali" in narrativa
+    assert "acerta você" in narrativa
+
+
 class TestNarradorIA(TestCase):
     def test_narrador_recebe_apenas_fatos_mecanicos_autorizados(self):
         _test_narrador_recebe_apenas_fatos_mecanicos_autorizados()
@@ -110,3 +138,6 @@ class TestNarradorIA(TestCase):
 
     def test_fallback_de_bloqueio_exibe_apenas_a_restricao(self):
         _test_fallback_de_bloqueio_exibe_apenas_a_restricao()
+
+    def test_fallback_narra_reacao_de_inimigo_apos_acao_nao_hostil(self):
+        _test_fallback_narra_reacao_de_inimigo_apos_acao_nao_hostil()

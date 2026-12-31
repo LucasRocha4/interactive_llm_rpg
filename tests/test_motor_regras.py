@@ -5,10 +5,14 @@ from copy import deepcopy
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
+from llm_interactive_rpg.app.cenarios import criar_cena_campanha
 from llm_interactive_rpg.app.main import executar_turno
 from llm_interactive_rpg.app.motor.regras_engine import MotorRegras
 from llm_interactive_rpg.app.pipeline.motor_bridge import montar_pedido_motor
-from llm_interactive_rpg.app.pipeline.parser_ia import interpretar_acao
+from llm_interactive_rpg.app.pipeline.parser_ia import (
+    interpretar_acao,
+    normalizar_cena_por_objetivo,
+)
 from llm_interactive_rpg.app.pipeline.schemas import (
     AlvoJogador, IntentJogador, ParametrosMotor, PedidoMotor, TesteMotor,
 )
@@ -103,12 +107,100 @@ class TestMotorRegras(unittest.TestCase):
         self.assertEqual(resultado.dano_final, 0)
         self.assertEqual(self.personagem["inventario"]["pedra"], 2)
 
+    def test_inimigo_reage_apos_acao_executada_e_aplica_protecao(self):
+        self.cena["inimigos"][0]["ataque"] = {"atributo_id": "pulo", "dano": 2}
+        self.personagem["equipamentos"].append("escudo")
+        self.motor.rng = DadosFixos(12)
+
+        resultado = self.motor.executar(pedido("investigar"), self.personagem, self.cena)
+
+        self.assertEqual(resultado.status, "executado")
+        self.assertEqual(len(resultado.reacoes_inimigos), 1)
+        reacao = resultado.reacoes_inimigos[0]
+        self.assertEqual(reacao.inimigo_id, "rato")
+        self.assertTrue(reacao.sucesso)
+        self.assertEqual((reacao.dano_bruto, reacao.protecao_aplicada, reacao.dano_final), (2, 1, 1))
+        self.assertEqual(self.personagem["coracoes"]["atual"], 5)
+        self.assertEqual(resultado.rolagens, [])
+        self.assertEqual(self.cena["turno"], 1)
+
+    def test_javali_de_vesper_reage_a_acao_do_jogador(self):
+        cena_vesper = criar_cena_campanha(self.personagem, "vesper")
+        self.motor.rng = DadosFixos(20)
+
+        resultado = self.motor.executar(pedido("investigar"), self.personagem, cena_vesper)
+
+        self.assertEqual(resultado.reacoes_inimigos[0].inimigo_id, "animal_praga_vesper")
+        self.assertEqual(resultado.reacoes_inimigos[0].dano_final, 4)
+        self.assertEqual(self.personagem["coracoes"]["atual"], 2)
+
+    def test_cena_vesper_salva_sem_ataque_recebe_configuracao_atual(self):
+        cena_vesper = criar_cena_campanha(self.personagem, "vesper")
+        cena_vesper["inimigos"][0].pop("ataque")
+
+        normalizada = normalizar_cena_por_objetivo(cena_vesper, "vesper")
+
+        self.assertEqual(
+            normalizada["inimigos"][0]["ataque"],
+            {"atributo_id": "pulo", "dano": 2},
+        )
+        self.assertNotIn("ataque", cena_vesper["inimigos"][0])
+
+    def test_inimigo_reage_apos_ataque_do_jogador_errado(self):
+        self.cena["inimigos"][0]["ataque"] = {"atributo_id": "pulo", "dano": 2}
+        self.motor.rng = DadosFixos(1, 20)
+
+        resultado = self.motor.executar(
+            pedido("atacar", alvo="rato", equipamento="machado_de_pedra"),
+            self.personagem,
+            self.cena,
+        )
+
+        self.assertFalse(resultado.sucesso)
+        self.assertEqual(len(resultado.reacoes_inimigos), 1)
+        self.assertTrue(resultado.reacoes_inimigos[0].sucesso)
+        self.assertEqual(self.personagem["coracoes"]["atual"], 2)
+
+    def test_inimigo_derrotado_na_acao_do_jogador_nao_reage(self):
+        self.cena["inimigos"][0]["ataque"] = {"atributo_id": "pulo", "dano": 2}
+        self.cena["inimigos"][0]["coracoes"]["atual"] = 1
+        self.motor.rng = DadosFixos(20)
+
+        resultado = self.motor.executar(
+            pedido("atacar", alvo="rato", equipamento="machado_de_pedra"),
+            self.personagem,
+            self.cena,
+        )
+
+        self.assertTrue(resultado.sucesso)
+        self.assertEqual(self.cena["inimigos"][0]["coracoes"]["atual"], 0)
+        self.assertEqual(resultado.reacoes_inimigos, [])
+        self.assertEqual(len(resultado.rolagens), 1)
+
+    def test_inimigos_reagem_em_ordem_e_param_quando_personagem_cai(self):
+        primeiro = self.cena["inimigos"][0]
+        primeiro["ataque"] = {"atributo_id": "pulo", "dano": 2}
+        segundo = deepcopy(primeiro)
+        segundo.update(id="segundo", nome="Segundo")
+        self.cena["inimigos"].append(segundo)
+        self.personagem["coracoes"]["atual"] = 6
+        self.motor.rng = DadosFixos(20, 20)
+
+        resultado = self.motor.executar(pedido("investigar"), self.personagem, self.cena)
+
+        self.assertEqual([r.inimigo_id for r in resultado.reacoes_inimigos], ["rato", "segundo"])
+        self.assertEqual(self.personagem["coracoes"]["atual"], 0)
+        self.assertIn("caido", self.personagem["condicoes"])
+
     def test_sem_pedra_ou_alvo_nao_muta(self):
         self.personagem["inventario"]["pedra"] = 0
+        self.cena["inimigos"][0]["ataque"] = {"atributo_id": "pulo", "dano": 2}
         antes = deepcopy((self.personagem, self.cena))
+        estado_rng = self.motor.rng.getstate()
         resultado = self.motor.executar(pedido("atacar", alvo="rato", equipamento="estilingue"), self.personagem, self.cena)
         self.assertEqual(resultado.status, "aguardando_esclarecimento")
         self.assertEqual((self.personagem, self.cena), antes)
+        self.assertEqual(self.motor.rng.getstate(), estado_rng)
         resultado = self.motor.executar(pedido("atacar", alvo="inexistente", equipamento="machado_de_pedra"), self.personagem, self.cena)
         self.assertEqual(resultado.status, "aguardando_esclarecimento")
         self.assertEqual((self.personagem, self.cena), antes)
@@ -360,6 +452,17 @@ class TestMotorRegras(unittest.TestCase):
         estado_rng = self.motor.rng.getstate()
         resultado = self.motor.executar(pedido("atacar", "sequencia", alvo="rato", equipamento="estilingue", quantidade=2), self.personagem, self.cena)
         self.assertEqual(resultado.status, "aguardando_esclarecimento")
+        self.assertEqual((self.personagem, self.cena), antes)
+        self.assertEqual(self.motor.rng.getstate(), estado_rng)
+
+    def test_ataque_inimigo_invalido_falha_sem_mutar_estado(self):
+        self.cena["inimigos"][0]["ataque"] = {"atributo_id": "pulo", "dano": -1}
+        antes = deepcopy((self.personagem, self.cena))
+        estado_rng = self.motor.rng.getstate()
+
+        with self.assertRaisesRegex(ValueError, "Ataque inválido"):
+            self.motor.executar(pedido("investigar"), self.personagem, self.cena)
+
         self.assertEqual((self.personagem, self.cena), antes)
         self.assertEqual(self.motor.rng.getstate(), estado_rng)
 

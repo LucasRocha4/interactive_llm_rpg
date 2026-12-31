@@ -86,6 +86,11 @@ etapa Gemini interpreta a intenção e classifica dificuldades; o motor em Pytho
 regras, rola os dados e atualiza personagem e alvos. Uma segunda etapa Gemini recebe
 somente o resultado final do motor e o transforma em uma narração curta, sem permissão
 para recalcular ou alterar o estado. Configure `GEMINI_API_KEY` para usar o terminal.
+Depois de cada ação executada, inimigos vivos configurados reagem uma vez: o motor
+resolve o teste contra a Defesa, aplica dano e proteção e inclui a reação na narração.
+Uma rolagem pendente não provoca ataque até ser confirmada; ações bloqueadas não
+consomem turno. Inimigos sem configuração de ataque e reações táticas de NPCs ainda
+não agem.
 Se a narração falhar de forma transitória, o pipeline tenta uma vez outro modelo ativo;
 se continuar falhando, o terminal usa um fallback baseado nos fatos mecânicos. A ficha e os inimigos de exemplo são apenas dados de demonstração.
 Por padrão, a ficha de teste selecionada é `bongo_chule`, carregada de
@@ -123,9 +128,11 @@ Consulte [ESTADO_ATUAL.md](ESTADO_ATUAL.md) para os contratos e limites atuais.
 
 O Compose inicia o Django e um PostgreSQL 16. O banco persiste no volume
 `postgres_data`, e as migrações são aplicadas automaticamente antes de iniciar
-o servidor. Para preparar uma máquina nova sem `.env`, copie `.env.example` para
-`.env`. Gere uma `DJANGO_SECRET_KEY` própria e defina uma senha para
-`POSTGRES_PASSWORD` antes de compartilhar o ambiente.
+o servidor. O serviço web usa os resolvedores DNS públicos do Google e da
+Cloudflare para acessar a API Gemini mesmo quando o DNS encaminhado pelo Docker
+estiver indisponível. Para preparar uma máquina nova sem `.env`, copie
+`.env.example` para `.env`. Gere uma `DJANGO_SECRET_KEY` própria e defina uma
+senha para `POSTGRES_PASSWORD` antes de compartilhar o ambiente.
 O Compose lê esses valores do ambiente ou do arquivo `.env`; não coloque o
 arquivo `.env` no Git.
 
