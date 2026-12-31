@@ -1,0 +1,7 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Banco de dados ocupado{% endblock %}
+{% block content %}
+<h2>Não foi possível criar a ficha</h2>
+<p role="alert">O banco de dados está ocupado. Tente novamente.</p>
+<p class="link"><a href="{% url 'nova_ficha' %}">Voltar à criação de ficha</a></p>
+{% endblock %}

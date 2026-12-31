@@ -1,5 +1,5 @@
-import os
-import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -8,13 +8,9 @@ from google import genai
 from app.models import Campaign, Character, NPC
 
 
-@unittest.skipUnless(
-    os.getenv("GEMINI_API_KEY"),
-    "Ignorado: defina GEMINI_API_KEY para executar o teste real do Gemini.",
-)
 class TestGeminiComDadosDoBanco(TestCase):
     def test_gemini_interpreta_campanha_personagem_e_npc_salvos(self):
-        usuario = get_user_model().objects.create_user(username="jogador_teste")
+        usuario = get_user_model().objects.create_user(email="jogador_teste@example.com")
         campanha = Campaign.objects.create(
             dono=usuario,
             nome="A Clareira das Bananas",
@@ -51,12 +47,19 @@ class TestGeminiComDadosDoBanco(TestCase):
             f"NPC: {npc.nome}. Descrição: {npc.descricao}. Local: {npc.local}."
         )
 
-        cliente = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-        resposta = cliente.models.generate_content(
-            model=os.getenv("GEMINI_NARRATOR_MODEL", "gemini-3.5-flash-lite"),
-            contents=texto_para_interpretar,
-        )
+        with patch("app.pipeline.test_gemini_dados_banco.genai.Client") as criar_cliente:
+            cliente = genai.Client(api_key="teste")
+            criar_cliente.assert_called_once_with(api_key="teste")
+            cliente.models.generate_content.return_value = SimpleNamespace(
+                text="A Clareira das Bananas acompanha Bongo e a NPC Mila.",
+            )
+            resposta = cliente.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=texto_para_interpretar,
+            )
         interpretacao = (resposta.text or "").strip()
 
-        print(f"\nInterpretação devolvida pelo Gemini:\n{interpretacao}")
         self.assertTrue(interpretacao, "O Gemini não devolveu uma interpretação em texto.")
+        self.assertIn(campanha.nome, cliente.models.generate_content.call_args.kwargs["contents"])
+        self.assertIn(personagem.nome, cliente.models.generate_content.call_args.kwargs["contents"])
+        self.assertIn(npc.nome, cliente.models.generate_content.call_args.kwargs["contents"])

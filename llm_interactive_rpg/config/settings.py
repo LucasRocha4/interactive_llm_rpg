@@ -16,11 +16,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from config.database import database_settings
+from config.startup_checks import validate_required_environment
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR.parent / '.env')
+validate_required_environment()
 
 
 # Quick-start development settings - unsuitable for production
@@ -28,14 +30,9 @@ load_dotenv(BASE_DIR.parent / '.env')
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
-if not SECRET_KEY:
-    raise RuntimeError(
-        'DJANGO_SECRET_KEY nao configurada. '
-        'Defina a variavel no arquivo .env antes de iniciar o Django.'
-    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().lower() in {
+DEBUG = os.environ.get('DJANGO_DEBUG', '').strip().lower() in {
     '1',
     'true',
     'yes',
@@ -44,16 +41,13 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().lower() in {
 
 _allowed_hosts = [
     host.strip()
-    for host in os.environ.get(
-        'DJANGO_ALLOWED_HOSTS',
-        'localhost,127.0.0.1',
-    ).split(',')
+    for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
     if host.strip()
 ]
 
 if DEBUG:
     _allowed_hosts = list(
-        dict.fromkeys([*_allowed_hosts, 'localhost', '127.0.0.1'])
+        dict.fromkeys([*_allowed_hosts, 'localhost', '0.0.0.0', '127.0.0.1'])
     )
 
 ALLOWED_HOSTS: list[str] = _allowed_hosts
@@ -86,7 +80,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES: list[dict[str, object]] = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -105,7 +99,14 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES: dict[str, dict[str, object]] = {
-    'default': database_settings(os.environ.get('DATABASE_URL'), BASE_DIR)
+    'default': database_settings(os.environ.get('DATABASE_URL'), os.environ)
+}
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': os.environ.get('REDIS_URL', 'redis://localhost:6379/1'),
+    }
 }
 
 
@@ -127,7 +128,12 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+AUTH_USER_MODEL = 'app.User'
 
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+]
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
@@ -143,7 +149,13 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+SERVE_STATIC_DEV = os.environ.get('DJANGO_SERVE_STATIC_DEV', '').strip().lower() in {
+    '1',
+    'true',
+    'yes',
+    'on',
+}
 
 
 # Email
@@ -153,3 +165,20 @@ EMAIL_BACKEND = os.environ.get(
     'DJANGO_EMAIL_BACKEND',
     'django.core.mail.backends.console.EmailBackend',
 )
+
+LOGIN_URL = '/contas/login/'
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/contas/login/'
+LOGIN_FAILURE_THRESHOLD = int(os.environ.get('LOGIN_FAILURE_THRESHOLD', '8'))
+LOGIN_FAILURE_WINDOW_SECONDS = int(os.environ.get('LOGIN_FAILURE_WINDOW_SECONDS', '100'))
+LOGIN_RATE_LIMIT_ATTEMPTS = int(os.environ.get('LOGIN_RATE_LIMIT_ATTEMPTS', '10'))
+LOGIN_RATE_LIMIT_WINDOW_SECONDS = int(os.environ.get('LOGIN_RATE_LIMIT_WINDOW_SECONDS', '100'))
+LOGIN_RATE_LIMIT_BLOCK_SECONDS = int(os.environ.get('LOGIN_RATE_LIMIT_BLOCK_SECONDS', '100'))
+TURNSTILE_SITE_KEY = os.environ.get('TURNSTILE_SITE_KEY', '').strip()
+TURNSTILE_SECRET_KEY = os.environ.get('TURNSTILE_SECRET_KEY', '').strip()
+
+SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SAMESITE = 'Lax'

@@ -6,14 +6,27 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from ..pipeline.schemas import MotivoBloqueio, PedidoMotor, ResultadoMotor, ResultadoRolagem
+from ..pipeline.schemas import (
+    PERGUNTA_ESCLARECIMENTO_SEGURA,
+    MotivoBloqueio,
+    PedidoMotor,
+    ResultadoReacaoInimigo,
+    ResultadoMotor,
+    ResultadoRolagem,
+)
 
 
 REGRAS_ROOT = Path(__file__).resolve().parents[2] / "app" / "regras"
+MAX_QUANTIDADE_ACAO = 100
+MAX_DISTANCIA_ACAO_M = 100
 
 
 class EsclarecimentoNecessario(ValueError):
     """O pedido nao contem dados suficientes para uma decisao segura."""
+
+
+class RolagemNecessaria(Exception):
+    """Interrompe a execução no primeiro teste antes de sortear o d20."""
 
 
 def _sincronizar(destino: Any, origem: Any) -> None:
@@ -36,12 +49,17 @@ def _sincronizar(destino: Any, origem: Any) -> None:
 
 
 class MotorRegras:
-    def __init__(self, rng: random.Random | None = None, regras_root: Path = REGRAS_ROOT):
+    def __init__(
+        self, rng: random.Random | None = None, regras_root: Path = REGRAS_ROOT,
+        *, aguardar_rolagem: bool = False,
+    ):
         self.rng = rng if rng is not None else random.Random()
+        self.aguardar_rolagem = aguardar_rolagem
         self.regras_root = regras_root
         self.dificuldades = {x["id"]: x["valor"] for x in self._carregar("dificuldades")}
         self.regras = {x["id"]: x for x in self._carregar("regras_gerais")}
         self.equipamentos = {x["id"]: x for x in self._carregar("equipamentos")}
+        self.defeitos = {x["id"]: x for x in self._carregar("defeitos")}
         self.acoes = {x["id"]: x for x in self._carregar("acoes")}
         self.tecnicas = {x["id"]: x for x in self._carregar("tecnicas")}
         self.efeitos = {x["id"]: x for x in self._carregar("efeitos")}
@@ -58,7 +76,14 @@ class MotorRegras:
     def rolar_teste(
         self, atributo_valor: int, alvo_numero: int, vantagem: bool = False,
         desvantagem: bool = False, rng: random.Random | None = None,
+        *, rolagem_de_jogador: bool = True,
     ) -> ResultadoRolagem:
+        if (
+            rolagem_de_jogador
+            and self.aguardar_rolagem
+            and self._rolagens_da_execucao is not None
+        ):
+            raise RolagemNecessaria
         gerador = rng if rng is not None else self.rng
         dados = [gerador.randint(1, 20) for _ in range(2 if vantagem != desvantagem else 1)]
         escolhido = max(dados) if vantagem and not desvantagem else min(dados)
@@ -67,7 +92,7 @@ class MotorRegras:
             modificador=atributo_valor, total=escolhido + atributo_valor,
             alvo_numero=alvo_numero, critico=escolhido == 20, mancada=escolhido == 1,
         )
-        if self._rolagens_da_execucao is not None:
+        if rolagem_de_jogador and self._rolagens_da_execucao is not None:
             self._rolagens_da_execucao.append(resultado)
         return resultado
 
@@ -209,9 +234,9 @@ class MotorRegras:
         raise EsclarecimentoNecessario("Alvo inexistente ou nao informado.")
 
     @staticmethod
-    def _defesa(alvo: dict[str, Any]) -> int:
+    def _defesa(alvo: dict[str, Any], *, eh_personagem: bool = False) -> int:
         defesa = alvo.get("defesa")
-        if defesa is None and alvo.get("tipo") == "macaco":
+        if defesa is None and (eh_personagem or alvo.get("tipo") == "macaco"):
             defesa = 10 + MotorRegras._atributo(alvo, "pulo")
         if not isinstance(defesa, int):
             raise EsclarecimentoNecessario("Defesa do alvo nao informada.")
@@ -301,6 +326,76 @@ class MotorRegras:
                     fatos.append(fato)
         efeitos = ["Mancada: o narrador descreve um efeito comico."] if rolagem.mancada else []
         return ResultadoMotor(status="executado", sucesso=sucesso, rolagem=rolagem, dano_bruto=bruto, protecao_aplicada=aplicado, dano_final=final, efeitos=efeitos, alteracoes_personagem=alteracoes)
+
+    def _reagir_inimigos(
+        self,
+        personagem: dict[str, Any],
+        cena: dict[str, Any],
+        resultado: ResultadoMotor,
+    ) -> None:
+        if (
+            personagem.get("coracoes", {}).get("atual", 0) <= 0
+            or "morto" in personagem.get("condicoes", [])
+        ):
+            return
+
+        inimigos_hostis = []
+        for inimigo in cena.get("inimigos", []):
+            coracoes = inimigo.get("coracoes", {})
+            if not isinstance(coracoes, dict) or coracoes.get("atual", 0) <= 0:
+                continue
+            ataque = inimigo.get("ataque")
+            if ataque is None:
+                continue
+            if not isinstance(ataque, dict):
+                raise ValueError(f"Ataque inválido para o inimigo {inimigo.get('id')!r}.")
+            atributo_id = ataque.get("atributo_id")
+            dano = ataque.get("dano")
+            atributos = inimigo.get("atributos", {})
+            atributo = (
+                atributos.get(atributo_id)
+                if isinstance(atributo_id, str) and isinstance(atributos, dict)
+                else None
+            )
+            if (
+                not isinstance(atributo_id, str)
+                or atributo_id not in {"garra", "manha", "pulo", "acaso"}
+                or type(dano) is not int
+                or dano < 0
+                or type(atributo) is not int
+            ):
+                raise ValueError(f"Ataque inválido para o inimigo {inimigo.get('id')!r}.")
+            inimigos_hostis.append((inimigo, atributo, dano))
+
+        if not inimigos_hostis:
+            return
+
+        defesa = self._defesa(personagem, eh_personagem=True)
+        protecao = sum(
+            self.equipamentos.get(equipamento, {}).get("protecao") or 0
+            for equipamento in personagem.get("equipamentos", [])
+        ) + personagem.get("protecao_temporaria", 0)
+
+        for inimigo, atributo, dano in inimigos_hostis:
+            rolagem = self.rolar_teste(
+                atributo, defesa, rolagem_de_jogador=False,
+            )
+            sucesso = self._sucesso(rolagem)
+            bruto = aplicado = final = 0
+            if sucesso:
+                bruto, aplicado, final = self.calcular_dano(dano, protecao, rolagem.critico)
+                self.aplicar_dano(personagem, final)
+            resultado.reacoes_inimigos.append(ResultadoReacaoInimigo(
+                inimigo_id=str(inimigo.get("id", "")),
+                inimigo_nome=str(inimigo.get("nome", inimigo.get("id", "Inimigo"))),
+                sucesso=sucesso,
+                rolagem=rolagem,
+                dano_bruto=bruto,
+                protecao_aplicada=aplicado,
+                dano_final=final,
+            ))
+            if personagem["coracoes"]["atual"] <= 0:
+                break
 
     def _dificuldade_contextual(self, criador: dict[str, Any] | None, executor: dict[str, Any], atributo: str) -> int:
         if criador is None:
@@ -409,6 +504,11 @@ class MotorRegras:
             personagem.setdefault("usos_tecnicas", {})["dia"] = []
             return ResultadoMotor(status="executado", sucesso=True, efeitos=["Descanso concluido; novo dia."])
         if acao == "encerrar_cena":
+            if cena.get("encerrada"):
+                raise EsclarecimentoNecessario("A cena já foi encerrada.")
+            if cena.get("saidas") is not None:
+                # Cenas com saídas livres: sair é escolher um destino, nunca cumprir objetivo.
+                raise EsclarecimentoNecessario("Para onde voce quer ir?")
             objetivo = cena.get("objetivo")
             if not objetivo or objetivo not in cena.get("fatos", []):
                 raise EsclarecimentoNecessario("O objetivo da cena ainda nao foi concluido.")
@@ -618,7 +718,14 @@ class MotorRegras:
             rolagem.setdefault("valor_natural", rolagem.get("dado_escolhido"))
             rolagem.setdefault("modificadores", rolagem.get("modificador", 0))
             rolagem.setdefault("dt", rolagem.get("alvo_numero"))
-            rolagem.setdefault("resultado", "sucesso" if resultado.sucesso else "falha")
+            natural = rolagem.get("valor_natural")
+            total = rolagem.get("total")
+            dt = rolagem.get("dt")
+            sucesso_rolagem = (
+                natural == 20
+                or (natural != 1 and isinstance(total, int) and isinstance(dt, int) and total >= dt)
+            )
+            rolagem.setdefault("resultado", "sucesso" if sucesso_rolagem else "falha")
         alteracoes_personagem = self._diff_dict(personagem_antes, personagem_depois)
         alteracoes_cena = self._diff_dict(cena_antes, cena_depois)
         condicoes_antes = set(personagem_antes.get("condicoes", []))
@@ -642,11 +749,19 @@ class MotorRegras:
             "alteracoes_personagem": list(resultado.alteracoes_personagem),
             "efeitos_aplicados": sorted(condicoes_depois - condicoes_antes),
             "efeitos_expirados": sorted(condicoes_antes - condicoes_depois),
+            "reacoes_inimigos": [
+                reacao.model_dump(mode="json") for reacao in resultado.reacoes_inimigos
+            ],
             "estado_alterado": alteracoes_personagem or alteracoes_cena,
         }
         fatos = list(resultado.efeitos)
         if resultado.rolagem is not None and resultado.rolagem.total is not None:
-            fatos.append(f"Rolagem total {resultado.rolagem.total} contra alvo {resultado.rolagem.alvo_numero}: {'sucesso' if resultado.sucesso else 'falha'}.")
+            dado = resultado.rolagem
+            fatos.append(
+                f"D20: {dado.dado_escolhido}. Total do teste: {dado.total} "
+                f"(dado {dado.modificador:+d}), dificuldade {dado.alvo_numero}: "
+                f"{'sucesso' if resultado.sucesso else 'falha'}."
+            )
         if resultado.dano_final:
             fatos.append(f"Dano final aplicado: {resultado.dano_final}.")
         fatos.extend(resultado.alteracoes_personagem)
@@ -662,7 +777,27 @@ class MotorRegras:
         personagem_antes, cena_antes = deepcopy((personagem, cena_original))
         self._rolagens_da_execucao = None
         if pedido.perguntas_pendentes:
-            resultado = ResultadoMotor(status="aguardando_esclarecimento", efeitos=pedido.perguntas_pendentes)
+            resultado = ResultadoMotor(
+                status="aguardando_esclarecimento",
+                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+            )
+            return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
+        if pedido.tipo == "outro":
+            resultado = ResultadoMotor(
+                status="aguardando_esclarecimento",
+                sucesso=False,
+                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+            )
+            return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
+        if (
+            (pedido.parametros.quantidade or 0) > MAX_QUANTIDADE_ACAO
+            or (pedido.parametros.distancia_m or 0) > MAX_DISTANCIA_ACAO_M
+        ):
+            resultado = ResultadoMotor(
+                status="aguardando_esclarecimento",
+                sucesso=False,
+                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+            )
             return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
 
         self._rolagens_da_execucao = []
@@ -684,6 +819,7 @@ class MotorRegras:
             if resultado.status == "executado":
                 if resultado.rolagem and resultado.rolagem.mancada and not any("Mancada" in efeito for efeito in resultado.efeitos):
                     resultado.efeitos.append("Mancada: o narrador descreve um efeito comico.")
+                self._reagir_inimigos(personagem_copia, cena, resultado)
                 self._avancar(personagem_copia, cena)
                 _sincronizar(personagem, personagem_copia)
                 _sincronizar(cena_original, cena)
@@ -692,8 +828,10 @@ class MotorRegras:
             finalizado = self._finalizar_resultado(
                 resultado, pedido, personagem_antes, cena_antes, personagem, cena_original
             )
-            self._rolagens_da_execucao = None
             return finalizado
+        except RolagemNecessaria:
+            self.rng.setstate(estado_rng)
+            return ResultadoMotor(status="aguardando_rolagem", acao_executada=self._acao_do_pedido(pedido))
         except EsclarecimentoNecessario as erro:
             self.rng.setstate(estado_rng)
             detalhe = str(erro)
@@ -709,5 +847,9 @@ class MotorRegras:
             finalizado = self._finalizar_resultado(
                 resultado, pedido, personagem_antes, cena_antes, personagem, cena_original
             )
-            self._rolagens_da_execucao = None
             return finalizado
+        except ValueError:
+            self.rng.setstate(estado_rng)
+            raise
+        finally:
+            self._rolagens_da_execucao = None

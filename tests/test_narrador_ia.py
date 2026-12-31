@@ -7,7 +7,12 @@ from llm_interactive_rpg.app.pipeline.narrador_ia import (
     narrar_resultado,
     narrativa_fallback,
 )
-from llm_interactive_rpg.app.pipeline.schemas import MotivoBloqueio, ResultadoMotor
+from llm_interactive_rpg.app.pipeline.schemas import (
+    MotivoBloqueio,
+    ResultadoMotor,
+    ResultadoReacaoInimigo,
+    ResultadoRolagem,
+)
 
 
 def cliente_com_respostas(*respostas):
@@ -32,14 +37,16 @@ def _test_narrador_recebe_apenas_fatos_mecanicos_autorizados():
     cliente = cliente_com_respostas(SimpleNamespace(text="A pedra voa e acerta em cheio!"))
 
     with patch.dict("os.environ", {"GEMINI_API_KEY": "teste", "GEMINI_NARRATOR_MODEL": "modelo-teste"}):
-        narrativa = narrar_resultado("ataco o rato", resultado_executado(), cliente=cliente)
+        narrativa = narrar_resultado(resultado_executado(), cliente=cliente)
 
     assert narrativa == "A pedra voa e acerta em cheio!"
     chamada = cliente.models.generate_content.call_args
     assert chamada.kwargs["model"] == "modelo-teste"
     entrada = json.loads(chamada.kwargs["contents"])
-    assert entrada["acao_do_jogador"] == "ataco o rato"
-    assert entrada["resultado_do_motor"]["dano_final"] == 2
+    assert "acao_do_jogador" not in entrada
+    assert "dano_final" not in entrada["resultado_do_motor"]
+    assert "rolagens" not in entrada["resultado_do_motor"]
+    assert "15" not in json.dumps(entrada["resultado_do_motor"])
     assert "estado_atualizado" not in entrada["resultado_do_motor"]
     assert "nao role dados" in chamada.kwargs["config"].system_instruction
 
@@ -48,7 +55,7 @@ def _test_narrador_repete_uma_vez_antes_do_fallback():
     cliente = cliente_com_respostas(RuntimeError("temporario"), SimpleNamespace(text="O golpe conecta!"))
 
     with patch.dict("os.environ", {"GEMINI_API_KEY": "teste"}):
-        narrativa = narrar_resultado("golpeio", resultado_executado(), cliente=cliente)
+        narrativa = narrar_resultado(resultado_executado(), cliente=cliente)
 
     assert narrativa == "O golpe conecta!"
     assert cliente.models.generate_content.call_count == 2
@@ -58,9 +65,9 @@ def _test_narrador_usa_fallback_apos_duas_respostas_vazias():
     cliente = cliente_com_respostas(SimpleNamespace(text=""), SimpleNamespace(text=" "))
 
     with patch.dict("os.environ", {"GEMINI_API_KEY": "teste"}):
-        narrativa = narrar_resultado("golpeio", resultado_executado(), cliente=cliente)
+        narrativa = narrar_resultado(resultado_executado(), cliente=cliente)
 
-    assert narrativa == "Rolagem total 15: sucesso. Dano final aplicado: 2."
+    assert narrativa == "O ataque acerta o alvo, mas ele continua de pé. O que você faz?"
     assert cliente.models.generate_content.call_count == 2
 
 
@@ -93,6 +100,29 @@ def _test_fallback_de_bloqueio_exibe_apenas_a_restricao():
     assert narrativa_fallback(resultado) == "A ação não aconteceu: Voce nao possui pedras."
 
 
+def _test_fallback_narra_reacao_de_inimigo_apos_acao_nao_hostil():
+    resultado = ResultadoMotor(
+        status="executado",
+        sucesso=True,
+        acao_executada="investigar",
+        reacoes_inimigos=[
+            ResultadoReacaoInimigo(
+                inimigo_id="javali",
+                inimigo_nome="Javali",
+                sucesso=True,
+                rolagem=ResultadoRolagem(executada=True, dado_escolhido=15),
+                dano_bruto=2,
+                dano_final=2,
+            ),
+        ],
+    )
+
+    narrativa = narrativa_fallback(resultado)
+
+    assert "Javali" in narrativa
+    assert "acerta você" in narrativa
+
+
 class TestNarradorIA(TestCase):
     def test_narrador_recebe_apenas_fatos_mecanicos_autorizados(self):
         _test_narrador_recebe_apenas_fatos_mecanicos_autorizados()
@@ -108,3 +138,6 @@ class TestNarradorIA(TestCase):
 
     def test_fallback_de_bloqueio_exibe_apenas_a_restricao(self):
         _test_fallback_de_bloqueio_exibe_apenas_a_restricao()
+
+    def test_fallback_narra_reacao_de_inimigo_apos_acao_nao_hostil(self):
+        _test_fallback_narra_reacao_de_inimigo_apos_acao_nao_hostil()

@@ -7,9 +7,27 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: rpg
+          POSTGRES_USER: rpg
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rpg -d rpg"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DJANGO_SECRET_KEY: ci-only-not-a-secret
-      DATABASE_URL: sqlite:///db.sqlite3
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: rpg
+      POSTGRES_USER: rpg
+      POSTGRES_PASSWORD: ci-only-password
       GEMINI_API_KEY: fake-key-used-only-by-mocked-tests
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +37,8 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Check for missing migrations
+        run: python llm_interactive_rpg/manage.py makemigrations --check --dry-run
       - name: Run automated tests
         run: python llm_interactive_rpg/manage.py test tests --verbosity 2
       - name: Validate rules JSON

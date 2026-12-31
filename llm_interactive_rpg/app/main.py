@@ -51,6 +51,10 @@ def personagem_simulado(motor: MotorRegras | None = None) -> dict[str, object]:
     escolhas = ficha["escolhas"]
     coracoes = motor.regras["coracoes"]["valores"]["iniciais"]
     infeccao = motor.regras["infeccao"]["valores"]
+    efeito_infeccao = motor.defeitos[escolhas["defeito_id"]]["efeitos_mecanicos"].get(
+        "infeccao_inicial", infeccao["minimo"]
+    )
+    infeccao_inicial = max(infeccao["minimo"], efeito_infeccao)
     tecnicas = [
         tecnica["id"]
         for tecnica in motor.tecnicas.values()
@@ -66,7 +70,7 @@ def personagem_simulado(motor: MotorRegras | None = None) -> dict[str, object]:
         "defeito_id": escolhas["defeito_id"],
         "atributos": dict(ficha["atributos_calculados"]),
         "coracoes": {"atual": coracoes, "maximo": coracoes},
-        "infeccao": {"atual": infeccao["minimo"], "maximo": infeccao["maximo"]},
+        "infeccao": {"atual": infeccao_inicial, "maximo": infeccao["maximo"]},
         "defesa": ficha["defesa"],
         "equipamentos": [escolhas["equipamento_id"]],
         "inventario": {"pedra": 0, "banana_curativa": 0},
@@ -123,7 +127,7 @@ def executar_turno(
         "[STEP 5 - NARRADOR] Resultado mecanico recebido: %s",
         json.dumps(resultado.model_dump(mode="json"), ensure_ascii=False),
     )
-    print(narrar_resultado(texto, resultado))
+    print(narrar_resultado(resultado))
     return resultado
 
 
@@ -149,7 +153,10 @@ def main() -> None:
 
         django.setup()
     except Exception as error:
-        logging.error("Falha ao inicializar Django e banco: %s", error)
+        logging.critical(
+            "Falha ao inicializar Django e banco (%s).",
+            type(error).__name__,
+        )
         return
 
     motor = MotorRegras()
@@ -160,13 +167,13 @@ def main() -> None:
 
         fichas_ativas = Character.objects.filter(campanha__ativa=True).select_related("campanha")
         ficha_banco = (
-            fichas_ativas.exclude(campanha__dono__username="campanha_demo_sistema")
+            fichas_ativas.exclude(campanha__dono__email="campanha_demo_sistema@example.invalid")
             .order_by("-pk")
             .first()
         )
         if ficha_banco is None:
             ficha_banco = (
-                fichas_ativas.filter(campanha__dono__username="campanha_demo_sistema")
+                fichas_ativas.filter(campanha__dono__email="campanha_demo_sistema@example.invalid")
                 .order_by("-pk")
                 .first()
             )

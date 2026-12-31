@@ -1,0 +1,58 @@
+{
+  "id": "obsidiana",
+  "nome": "Espinha de Obsidiana",
+  "texto_card": "Uma visão de luz, um nome: Kon.",
+  "resumo_curto": "Depois de uma visão junto a uma árvore brilhante na Fenda do Meio, o aventureiro macaco chega perto de um vilarejo. Uma moradora conhece o nome Kon e aponta para Vesper.",
+  "abertura": "Na visão, uma figura de luz diz a {personagem}: “Eu lhe dou o poder, mas a decisão é sua. Fale com o Kon.” Quando a visão termina, {personagem} sai de dentro de uma árvore brilhante; galhos se amarram ao seu corpo e a árvore vira pó. Agora ele está na Fenda do Meio, perto de um vilarejo. Uma moradora diz que já ouviu o nome Kon e aponta para Vesper. O poder ainda pode ser aceito, se você escolher. O que você faz?",
+  "local_atual": "Fenda do Meio, perto do vilarejo",
+  "ambiente": "ruinas",
+  "saldo_inicial": {
+    "ouro": 0,
+    "divida": 0
+  },
+  "inimigos": [],
+  "npcs": [
+    {
+      "id": "moradora_fenda",
+      "nome": "Moradora do vilarejo",
+      "tipo": "npc",
+      "descricao": "Já ouviu o nome Kon e aponta o caminho para Vesper."
+    }
+  ],
+  "locais": [
+    {
+      "id": "fenda_vilarejo",
+      "nome": "Vilarejo perto da Fenda do Meio"
+    },
+    {
+      "id": "dominio_vesper",
+      "nome": "Domínio de Vesper"
+    }
+  ],
+  "objetos": [
+    {
+      "id": "arvore_brilhante",
+      "nome": "Árvore brilhante reduzida a pó",
+      "tipo": "objeto"
+    }
+  ],
+  "objetivo": {
+    "id": "seguir_pista_de_kon",
+    "descricao": "Seguir para Vesper em busca de informações sobre Kon.",
+    "conclusao": {
+      "tipo": "mover",
+      "alvo_id": "dominio_vesper"
+    },
+    "pre_requisitos": []
+  },
+  "recompensa": {
+    "ouro": 0
+  },
+  "segredos": [
+    {
+      "id": "rapto_de_kon",
+      "texto": "A Praga raptou Kon para as profundezas.",
+      "revelar_quando": "conclave_respeito"
+    }
+  ]
+}

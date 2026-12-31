@@ -1,0 +1,165 @@
+{
+  "id": "auria",
+  "nome": "Reino de Auria",
+  "texto_card": "Uma taverna, uma dívida de 50 peças e um novo serviço.",
+  "resumo_curto": "O aventureiro macaco terminou uma expedição e está na taverna de Auria. Recebeu três peças de ouro, deve cinquenta peças à casa e o taverneiro ofereceu uma escolta de carga até a Fenda do Meio, com pagamento na entrega.",
+  "abertura": "{personagem} termina uma aventura na taverna do Reino de Auria. O taverneiro paga as três peças de ouro prometidas, lembra que a dívida da casa ainda soma cinquenta e oferece uma nova missão: escoltar uma carga até a Fenda do Meio por oito peças, pagas na entrega. A carga está pronta junto à porta. O que você faz?",
+  "local_atual": "Taverna do Reino de Auria",
+  "ambiente": "ruinas",
+  "saldo_inicial": {
+    "ouro": 3,
+    "divida": 50
+  },
+  "inimigos": [],
+  "npcs": [
+    {
+      "id": "taverneiro_auria",
+      "nome": "Taverneiro de Auria",
+      "tipo": "npc",
+      "descricao": "O dono da taverna que oferece trabalhos de escolta."
+    }
+  ],
+  "locais": [
+    {
+      "id": "taverna_auria",
+      "nome": "Taverna do Reino de Auria"
+    },
+    {
+      "id": "carroca",
+      "nome": "Carroça de carga"
+    },
+    {
+      "id": "rua_auria",
+      "nome": "Rua de Auria"
+    },
+    {
+      "id": "fenda_do_meio",
+      "nome": "Fenda do Meio"
+    }
+  ],
+  "objetos": [
+    {
+      "id": "carga_auria",
+      "nome": "Carga para a Fenda do Meio",
+      "tipo": "objeto"
+    }
+  ],
+  "objetivo": {
+    "id": "entregar_carga",
+    "descricao": "Escoltar a carga até a Fenda do Meio.",
+    "status_inicial": "disponivel",
+    "conclusao": {
+      "tipo": "chegar",
+      "cena_id": "fenda_do_meio"
+    },
+    "pre_requisitos": [],
+    "sinais": {
+      "missao_escolta_aceita": "em_andamento",
+      "missao_escolta_recusada": "recusada",
+      "missao_escolta_ignorada": "ignorada"
+    }
+  },
+  "recompensa": {
+    "ouro": 8
+  },
+  "segredos": [],
+  "cena_inicial": "taverna_auria",
+  "cenas": {
+    "taverna_auria": {
+      "nome": "Taverna do Reino de Auria",
+      "npcs": [
+        "taverneiro_auria"
+      ],
+      "objetos": [
+        "carga_auria"
+      ],
+      "sinais": [
+        {
+          "id": "missao_escolta_aceita",
+          "descricao": "O jogador aceita o serviço de escolta: concorda, topa, fecha o trato, pega suas coisas para partir com a carga."
+        },
+        {
+          "id": "missao_escolta_recusada",
+          "descricao": "O jogador recusa explicitamente o serviço de escolta (não quero, deixa quieto, não é problema meu)."
+        },
+        {
+          "id": "missao_escolta_ignorada",
+          "descricao": "O jogador ignora o contratante e a oferta, sem responder, e segue para outro lugar."
+        }
+      ],
+      "saidas": [
+        {
+          "id": "carroca",
+          "descricao": "A carroça de carga, parada junto à porta, onde o cocheiro espera a partida.",
+          "sinal_implicito": "missao_escolta_aceita"
+        },
+        {
+          "id": "rua_auria",
+          "descricao": "A rua de Auria, logo depois da porta da taverna."
+        }
+      ]
+    },
+    "carroca": {
+      "nome": "Carroça de carga",
+      "npcs": [
+        {
+          "id": "cocheiro_auria",
+          "nome": "Cocheiro de Auria",
+          "tipo": "npc",
+          "descricao": "Um cocheiro calado que cuida da carroça e aguarda a partida."
+        }
+      ],
+      "objetos": [
+        "carga_auria"
+      ],
+      "sinais": [
+        {
+          "id": "missao_escolta_aceita",
+          "descricao": "O jogador aceita o serviço de escolta: concorda, topa, fecha o trato, pega suas coisas para partir com a carga."
+        },
+        {
+          "id": "missao_escolta_recusada",
+          "descricao": "O jogador recusa explicitamente o serviço de escolta (não quero, deixa quieto, não é problema meu)."
+        }
+      ],
+      "saidas": [
+        {
+          "id": "fenda_do_meio",
+          "descricao": "A estrada que leva à Fenda do Meio."
+        },
+        {
+          "id": "taverna_auria",
+          "descricao": "De volta à taverna."
+        },
+        {
+          "id": "rua_auria",
+          "descricao": "A rua de Auria."
+        }
+      ]
+    },
+    "rua_auria": {
+      "nome": "Rua de Auria",
+      "npcs": [],
+      "objetos": [],
+      "sinais": [],
+      "saidas": [
+        {
+          "id": "taverna_auria",
+          "descricao": "A porta da taverna."
+        },
+        {
+          "id": "carroca",
+          "descricao": "A carroça de carga, parada junto à taverna.",
+          "sinal_implicito": "missao_escolta_aceita"
+        }
+      ]
+    },
+    "fenda_do_meio": {
+      "nome": "Fenda do Meio",
+      "npcs": [],
+      "objetos": [],
+      "sinais": [],
+      "saidas": []
+    }
+  }
+}

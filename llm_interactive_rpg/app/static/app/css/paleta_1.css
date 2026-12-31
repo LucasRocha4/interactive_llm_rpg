@@ -1,0 +1,32 @@
+/* Paleta 1: vinho, ouro antigo e rosa queimado */
+:root {
+  color-scheme: dark;
+  --noite: #17090d;
+  --sombra-vinho: #260b14;
+  --vinho: #43111e;
+  --vinho-claro: #5a1728;
+  --vidro: rgba(48, 14, 24, .72);
+  --vidro-escuro: rgba(25, 8, 14, .82);
+  --ouro: #d4af37;
+  --ouro-luz: #f4d879;
+  --ouro-sombra: #8b6428;
+  --rosa: #e8a0b0;
+  --rosa-suave: #bd7e8d;
+  --creme: #fff8f0;
+  --texto-suave: #e9d8d2;
+  --borda: rgba(232, 160, 176, .2);
+  --borda-ouro: rgba(212, 175, 55, .28);
+  --sombra: 0 24px 70px rgba(7, 2, 4, .38);
+  --noite-rgb: 23, 9, 13;
+  --ouro-rgb: 212, 175, 55;
+  --rosa-rgb: 232, 160, 176;
+  --vinho-rgb: 126, 35, 53;
+  --metal-claro: #f6df91;
+  --metal-meio: #d4af37;
+  --metal-escuro: #b9782b;
+  --metal-texto: #351820;
+  --metal-base: #74451f;
+  --metal-sombra-rgb: 113, 54, 34;
+  --metal-luz-rgb: 255, 246, 199;
+  --foco: #ffeab0;
+}

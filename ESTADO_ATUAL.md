@@ -22,8 +22,9 @@ arquivos oficiais de regras ficam em `llm_interactive_rpg/app/regras/`.
 
 ### Campanhas, personagens, NPCs e itens
 
-- O Django persiste campanhas, personagens, NPCs e itens no banco configurado
-  por `DATABASE_URL` (SQLite local por padrão).
+- O Django persiste campanhas, personagens, NPCs, itens e usuários em
+  PostgreSQL. O Compose usa o serviço `db`; na execução local, `POSTGRES_HOST`
+  aponta para `localhost`.
 - As migrations criam uma campanha padrão com a ficha `bongo_chule`, caso ela
   não exista. O cadastro é feito a partir de
   `llm_interactive_rpg/app/regras/exemplos_de_ficha.json`.
@@ -62,6 +63,13 @@ arquivos oficiais de regras ficam em `llm_interactive_rpg/app/regras/`.
 - Turnos, efeitos e recargas avançam com ações executadas. O encerramento da
   cena depende do objetivo e de uma abertura de transição; dormir pode avançar
   o dia, desde que não haja evento pendente.
+- Em cada ação executada, depois da ação do jogador, cada inimigo vivo com
+  configuração de ataque faz um teste contra a Defesa do personagem. Acertos
+  aplicam dano e proteção no motor; inimigos derrotados não reagem. A reação
+  acontece após a confirmação da rolagem, não enquanto ela está pendente. Ações
+  bloqueadas ou aguardando esclarecimento não avançam o turno nem provocam
+  ataques. Inimigos sem configuração de ataque não são hostis mecanicamente;
+  táticas de NPCs e eventos ambientais ainda não estão implementados.
 
 ## Como testar localmente
 
@@ -171,7 +179,8 @@ interface web. A configuração Docker é voltada ao desenvolvimento.
 ## Limitações atuais
 
 Os cadastros persistem no banco, mas o estado corrente da partida durante uma
-rodada continua sendo mantido em memória e não é retomado entre execuções. Não
-há simulação autônoma de inimigos nem geração automática de uma jornada completa,
-com missões, cenas e inimigos próprios. A cena e os inimigos são exemplos; algumas
-ações dependem de informações adicionais no contexto.
+rodada continua sendo mantido em memória e não é retomado entre execuções. Há
+reações mecânicas básicas de inimigos, mas ainda não há escolha tática, reações
+autônomas de NPCs ou eventos ambientais, nem geração automática de uma jornada
+completa. A cena e os inimigos são exemplos; algumas ações dependem de
+informações adicionais no contexto.

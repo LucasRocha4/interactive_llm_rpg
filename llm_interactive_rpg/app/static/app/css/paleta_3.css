@@ -1,0 +1,32 @@
+/* Paleta 3: esmeralda neon e violeta plástico */
+:root {
+  color-scheme: dark;
+  --noite: #07160e;
+  --sombra-vinho: #0d2918;
+  --vinho: #123b24;
+  --vinho-claro: #1b5031;
+  --vidro: rgba(10, 35, 20, .78);
+  --vidro-escuro: rgba(5, 23, 13, .88);
+  --ouro: #a85cff;
+  --ouro-luz: #d9b7ff;
+  --ouro-sombra: #6323ac;
+  --rosa: #17dd62;
+  --rosa-suave: #65e991;
+  --creme: #f5fff8;
+  --texto-suave: #d2f2df;
+  --borda: rgba(184, 102, 255, .28);
+  --borda-ouro: rgba(23, 221, 98, .34);
+  --sombra: 0 24px 70px rgba(1, 14, 7, .48);
+  --noite-rgb: 7, 22, 14;
+  --ouro-rgb: 168, 92, 255;
+  --rosa-rgb: 23, 221, 98;
+  --vinho-rgb: 23, 221, 98;
+  --metal-claro: #d3a8ff;
+  --metal-meio: #8a1fff;
+  --metal-escuro: #5a0fc4;
+  --metal-texto: #fffaff;
+  --metal-base: #430c91;
+  --metal-sombra-rgb: 45, 5, 101;
+  --metal-luz-rgb: 244, 227, 255;
+  --foco: #d9b7ff;
+}

@@ -1,0 +1,41 @@
+<section class="ficha-personagem" aria-label="Ficha do personagem">
+    <h2>{{ ficha.nome }}</h2>
+    <p>Nível {{ ficha.nivel }} — {{ ficha.pelagem }}, {{ ficha.oficio }} — Defeito: {{ ficha.defeito }}</p>
+
+    <h3>Atributos e defesa</h3>
+    <ul>
+        {% for atributo in ficha.atributos %}
+            <li>{{ atributo.nome }}: {{ atributo.valor }}</li>
+        {% endfor %}
+        <li>Defesa: {{ ficha.defesa }}</li>
+    </ul>
+
+    <h3>Estado</h3>
+    <p>Corações: {{ ficha.coracoes.atual }}/{{ ficha.coracoes.maximo }}</p>
+    <p>Infecção: {{ ficha.infeccao.atual }}/{{ ficha.infeccao.maximo }}</p>
+    <p>Ouro: {{ ficha.ouro }} — Dívida: {{ ficha.divida }}</p>
+
+    <h3>Equipamentos</h3>
+    <ul>
+        {% for equipamento in ficha.equipamentos %}<li>{{ equipamento }}</li>
+        {% empty %}<li>Nenhum equipamento.</li>{% endfor %}
+    </ul>
+
+    <h3>Inventário</h3>
+    <ul>
+        {% for item in ficha.inventario %}<li>{{ item.nome }}: {{ item.quantidade }}</li>
+        {% empty %}<li>Inventário vazio.</li>{% endfor %}
+    </ul>
+
+    <h3>Condições</h3>
+    <ul>
+        {% for condicao in ficha.condicoes %}<li>{{ condicao }}</li>
+        {% empty %}<li>Nenhuma condição.</li>{% endfor %}
+    </ul>
+
+    <h3>Técnicas</h3>
+    <ul>
+        {% for tecnica in ficha.tecnicas %}<li><strong>{{ tecnica.nome }}</strong>: {{ tecnica.descricao }}</li>
+        {% empty %}<li>Nenhuma técnica disponível.</li>{% endfor %}
+    </ul>
+</section>

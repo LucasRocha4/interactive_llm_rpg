@@ -1,0 +1,18 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Ficha de {{ ficha.nome }}{% endblock %}
+{% block content %}
+<h1>Ficha do personagem</h1>
+{% include 'app/_ficha.html' %}
+
+<h2>Editar nome</h2>
+<form method="post">
+    {% csrf_token %}
+    <div class="campo">
+        {{ form.nome.label_tag }}
+        {{ form.nome }}
+        {% if form.nome.errors %}<div class="erros" role="alert">{{ form.nome.errors }}</div>{% endif %}
+    </div>
+    <button type="submit">Salvar nome</button>
+</form>
+<p class="link"><a href="{% url 'campanhas' %}">Voltar às campanhas</a></p>
+{% endblock %}
