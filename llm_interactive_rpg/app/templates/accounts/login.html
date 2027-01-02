@@ -11,7 +11,7 @@
 <h2 id="titulo-login">Entrar</h2>
 <form id="login-form" method="post" aria-labelledby="titulo-login" data-captcha-required="{{ captcha_required|yesno:'true,false' }}" data-blocked-url="{% url 'login_blocked' %}">
     {% csrf_token %}
-    <p class="erros" role="alert" data-login-feedback aria-live="polite">{% if login_error or form.errors %}Usuário ou senha inválidos. Tente novamente.{% endif %}</p>
+    <p class="erros" role="alert" data-login-feedback aria-live="polite">{% if login_error or form.errors %}E-mail ou senha inválidos. Confira os dados e tente novamente.{% endif %}</p>
     <div class="campo">
         <label for="id_username">E-mail</label>
         <input id="id_username" name="username" type="email" autocomplete="email" required value="{{ form.username.value|default_if_none:'' }}">

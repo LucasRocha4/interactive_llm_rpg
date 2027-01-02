@@ -22,29 +22,29 @@
   const cenas = [
     {
       tom: 'sombria',
-      texto: 'A neblina cobre a estrada e, ao longe, uma luz trêmula na boca de uma caverna antiga. Você sente o peso da espada na cintura. Algo lá dentro respira. O que você faz?',
+      texto: 'Na Taverna do Reino de Auria, o taverneiro paga as três peças prometidas, lembra que a dívida da casa ainda soma cinquenta e oferece uma escolta de carga até a Fenda do Meio. A carga espera junto à porta. O que você faz?',
       escolhas: [
-        { rotulo: 'Entrar na caverna', tom: 'combate', resultado: 'Você avança pela escuridão. O chão treme e dois olhos dourados se acendem diante de você. O narrador rola os dados... e a criatura recua, curiosa. Você ganhou alguns segundos.' },
-        { rotulo: 'Apagar a tocha e escutar', tom: 'magica', resultado: 'No silêncio, você ouve passos pesados e uma voz rouca sussurrando seu nome. Os dados rolam: você não foi notado. Mas alguém sabe que você chegou.' },
-        { rotulo: 'Voltar para a vila', tom: 'sombria', resultado: 'Você dá as costas à caverna. A neblina se fecha atrás de você e, na vila, todas as portas estão trancadas. A história não ia deixar você fugir assim tão fácil.' }
+        { rotulo: 'Aceitar a escolta', tom: 'combate', resultado: 'Você aperta a mão do taverneiro e segue até a carroça. Os dados rolam e o trato está feito: oito peças, pagas na entrega.' },
+        { rotulo: 'Perguntar sobre a dívida', tom: 'magica', resultado: 'O taverneiro não desvia o olhar: cinquenta peças ainda são cinquenta peças. Os dados rolam e você percebe que a escolta é a saída mais curta para quitá-las.' },
+        { rotulo: 'Sair para a rua', tom: 'sombria', resultado: 'Você deixa a taverna sem responder. A oferta fica de pé às suas costas, e ninguém tenta impedir sua partida.' }
       ]
     },
     {
       tom: 'magica',
-      texto: 'O portão da cidade em ruínas range sozinho. Sobre o altar de pedra, um dado de ouro gira sem parar, sem que ninguém o toque. Cada volta faz as velas tremerem. O que você faz?',
+      texto: 'Na Fenda do Meio, perto de um vilarejo, uma moradora diz já ter ouvido o nome Kon e aponta o caminho para Vesper. O que você faz?',
       escolhas: [
-        { rotulo: 'Pegar o dado de ouro', tom: 'sombria', resultado: 'Seus dedos tocam o metal frio e as velas se apagam. Uma voz diz: "Agora você joga por mim". Os dados rolam, e o seu destino acaba de mudar de dono.' },
-        { rotulo: 'Esperar o dado parar', tom: 'magica', resultado: 'O dado gira por uma eternidade e para no número 20. As paredes se abrem, revelando uma passagem secreta. A paciência foi recompensada.' },
-        { rotulo: 'Quebrar o altar', tom: 'combate', resultado: 'A pedra racha e uma onda de luz roxa empurra você para trás. O dado desaparece, mas algo muito mais antigo acabou de acordar.' }
+        { rotulo: 'Seguir para Vesper', tom: 'sombria', resultado: 'Você deixa o vilarejo para trás e toma a direção que ela indicou. Os dados rolam e a estrada leva você ao Domínio de Vesper.' },
+        { rotulo: 'Perguntar por Kon', tom: 'magica', resultado: 'A moradora repete o nome com cuidado. Os dados rolam, e ela admite que só sabe apontar para Vesper.' },
+        { rotulo: 'Voltar ao vilarejo', tom: 'combate', resultado: 'Você recua até as primeiras casas. O nome Kon continua sem dono, e o caminho para Vesper continua aberto.' }
       ]
     },
     {
       tom: 'neutra',
-      texto: 'No porto, um barco sem tripulação balança nas ondas. Na proa há um mapa com o seu nome escrito, e a maré está subindo rápido. O que você faz?',
+      texto: 'No fundo de um cânion do Domínio de Vesper, uma carroça do Conclave de Ferro jaz tombada entre as pedras. Uma criatura deformada pela Praga se arrasta na direção dela. O que você faz?',
       escolhas: [
-        { rotulo: 'Embarcar e seguir o mapa', tom: 'magica', resultado: 'As velas se enchem de vento sem que ninguém as toque. O narrador rola os dados e uma ilha surge no horizonte, exatamente onde o mapa apontava.' },
-        { rotulo: 'Queimar o mapa', tom: 'sombria', resultado: 'As chamas ficam azuis e o mapa se desfaz em cinzas que formam um novo desenho no ar. Você não escapa do destino, só o torna mais perigoso.' },
-        { rotulo: 'Procurar quem deixou o barco', tom: 'neutra', resultado: 'Na taverna, ninguém admite ter visto nada, mas um velho marinheiro desvia o olhar. Ele sabe de algo, e os dados dizem que ele está com medo.' }
+        { rotulo: 'Enfrentar a criatura', tom: 'magica', resultado: 'Você avança entre as pedras. O narrador rola os dados e a criatura volta toda a atenção para você, longe da carroça.' },
+        { rotulo: 'Examinar a carroça', tom: 'sombria', resultado: 'Você se agacha ao lado do veículo tombado. Os dados rolam, e a criatura sente o movimento e se vira para você.' },
+        { rotulo: 'Recuar pelo cânion', tom: 'neutra', resultado: 'Você recua sem tirar os olhos da criatura. A carroça segue onde está, e o cânion guarda silêncio.' }
       ]
     }
   ];

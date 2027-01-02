@@ -1,5 +1,5 @@
 {
-  "requisicao_id": "2b5397acb993",
+  "requisicao_id": "532b7e728742",
   "tipo": "atacar",
   "acao_id": null,
   "tecnica_id": null,
@@ -20,5 +20,8 @@
   },
   "perguntas_pendentes": [],
   "sinais_detectados": [],
-  "destino_cena_id": null
+  "destino_cena_id": null,
+  "abordagem": null,
+  "valor_pedido": null,
+  "duvida": null
 }

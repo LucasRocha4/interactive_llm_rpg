@@ -2,11 +2,11 @@
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var perceptions = [
-    'Teste de percepção: falhou. Essa página não existe.',
-    'Você se perdeu na masmorra. Volte para a taverna.',
+    'Teste de percepção: falhou. Essa rota não existe.',
+    'Você se perdeu entre Auria e Vesper. Volte para a taverna.',
     'Um 1 natural. A página fugiu.',
-    'Esse pergaminho foi perdido há muito tempo.',
-    'Aqui só tem dragões... e nenhuma página.',
+    'Este mapa nunca chegou à Fenda do Meio.',
+    'Aqui só tem estrada vazia... e nenhuma página.',
     'Você rolou furtividade e o link sumiu.'
   ];
 

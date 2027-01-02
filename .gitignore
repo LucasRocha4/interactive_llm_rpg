@@ -7,3 +7,5 @@ __pycache__/
 .env.*
 !.env.example
 .github
+node_modules/
+llm_interactive_rpg/app/static/dist/
