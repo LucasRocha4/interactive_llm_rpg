@@ -71,6 +71,18 @@ class TestModels(TestCase):
                 infeccao={"atual": 6, "maximo": 5},
             )
 
+    def test_ouro_e_divida_nao_aceitam_valores_negativos(self):
+        with self.assertRaises(ValidationError):
+            Character.objects.create(
+                campanha=self.campanha, nome="Sem ouro", pelagem_id="marrom",
+                oficio_id="lutador", defeito_id="cheiro_de_pantano", ouro=-1,
+            )
+        with self.assertRaises(ValidationError):
+            Character.objects.create(
+                campanha=self.campanha, nome="Dívida inválida", pelagem_id="marrom",
+                oficio_id="lutador", defeito_id="cheiro_de_pantano", divida=-1,
+            )
+
     def test_migracao_carrega_itens_do_catalogo_de_regras(self):
         machado = Item.objects.get(pk="machado_de_pedra")
         sucata = Item.objects.get(pk="sucata")

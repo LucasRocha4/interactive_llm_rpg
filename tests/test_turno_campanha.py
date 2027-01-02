@@ -180,3 +180,105 @@ class TestTurnoCampanha(TestCase):
         self.assertEqual(seguinte.json()['rolagens'], [])
         self.assertEqual(len(seguinte.json()['reacoes_inimigos']), 1)
         self.assertEqual(self.estado()['cena']['turno'], 2)
+
+    @patch('app.pipeline.narrador_ia.narrar_resultado', return_value='A carga chega ao destino.')
+    @patch('app.pipeline.parser_ia.interpretar_acao')
+    def test_pagamento_de_missao_acontece_uma_unica_vez(self, parser, narrador):
+        campanha = Campaign.objects.create(dono=self.campanha.dono, nome='Entrega em Auria')
+        ficha = Character.objects.create(
+            campanha=campanha, nome='Bongo', pelagem_id='marrom',
+            oficio_id='lutador', defeito_id='cheiro_de_pantano',
+        )
+        inicio = self.client.post(
+            reverse('iniciar_jogo'),
+            data={'campanha_id': campanha.pk, 'cenario_id': 'auria'},
+            content_type='application/json',
+        )
+        self.assertEqual(inicio.status_code, 200)
+        self.assertEqual(inicio.json()['ouro'], 3)
+
+        parser.return_value = IntentJogador(
+            intencao='mover',
+            alvo=AlvoJogador(tipo='local', id='fenda_do_meio'),
+        )
+        for _ in range(2):
+            resposta = self.client.post(
+                self.url,
+                data=json.dumps({'campanha_id': campanha.pk, 'acao': 'Levo a carga à Fenda do Meio'}),
+                content_type='application/json',
+            )
+            self.assertEqual(resposta.status_code, 200)
+            self.assertEqual(resposta.json()['local_atual'], 'Fenda do Meio')
+            self.assertEqual(resposta.json()['ouro'], 11)
+
+        campanha.refresh_from_db()
+        ficha.refresh_from_db()
+        self.assertEqual(ficha.ouro, 11)
+        self.assertTrue(campanha.estado_jogo['flags']['recompensa_paga'])
+        self.assertTrue(campanha.estado_jogo['flags']['objetivo_concluido'])
+        self.assertEqual(parser.call_count, 2)
+        self.assertEqual(narrador.call_count, 2)
+
+    @patch('app.pipeline.narrador_ia.narrar_resultado', return_value='A carroça foi recuperada.')
+    @patch('app.pipeline.parser_ia.interpretar_acao')
+    @patch('app.motor.regras_engine.random.Random.randint', return_value=18)
+    def test_vesper_exige_derrotar_a_praga_antes_de_recuperar_a_carroca(
+        self, sorteio, parser, narrador,
+    ):
+        campanha = Campaign.objects.create(dono=self.campanha.dono, nome='Cânion de Vesper')
+        ficha = Character.objects.create(
+            campanha=campanha, nome='Bongo', pelagem_id='marrom',
+            oficio_id='lutador', defeito_id='cheiro_de_pantano',
+            equipamentos=['machado_de_pedra'],
+        )
+        inicio = self.client.post(
+            reverse('iniciar_jogo'),
+            data={'campanha_id': campanha.pk, 'cenario_id': 'vesper'},
+            content_type='application/json',
+        )
+        self.assertEqual(inicio.json()['inimigos'][0]['id'], 'animal_praga_vesper')
+        campanha.refresh_from_db()
+        cena = campanha.estado_jogo['cena']
+        cena['inimigos'][0]['coracoes']['atual'] = 1
+        campanha.estado_jogo['cena'] = cena
+        campanha.save(update_fields=('estado_jogo',))
+
+        parser.return_value = IntentJogador(
+            intencao='atacar', acao_id='golpear',
+            equipamento_id='machado_de_pedra',
+            alvo=AlvoJogador(tipo='inimigo', id='animal_praga_vesper'),
+        )
+        ataque = self.client.post(
+            self.url,
+            data=json.dumps({'campanha_id': campanha.pk, 'acao': 'Ataco o animal'}),
+            content_type='application/json',
+        )
+        resolvido = self.client.post(
+            self.url,
+            data=json.dumps({
+                'campanha_id': campanha.pk,
+                'rolagem_id': ataque.json()['rolagem_pendente'],
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(resolvido.status_code, 200)
+        campanha.refresh_from_db()
+        self.assertTrue(campanha.estado_jogo['flags']['conclave_respeito'])
+        self.assertEqual(ficha.ouro, 0)
+
+        parser.return_value = IntentJogador(
+            intencao='investigar',
+            alvo=AlvoJogador(tipo='objeto', id='carroca_conclave'),
+        )
+        recuperacao = self.client.post(
+            self.url,
+            data=json.dumps({'campanha_id': campanha.pk, 'acao': 'Recupero a carroça'}),
+            content_type='application/json',
+        )
+        self.assertEqual(recuperacao.status_code, 200)
+        ficha.refresh_from_db()
+        campanha.refresh_from_db()
+        self.assertEqual(ficha.ouro, 6)
+        self.assertTrue(campanha.estado_jogo['flags']['recompensa_paga'])
+        self.assertTrue(campanha.estado_jogo['flags']['objetivo_concluido'])
+        self.assertEqual(sorteio.call_count, 1)

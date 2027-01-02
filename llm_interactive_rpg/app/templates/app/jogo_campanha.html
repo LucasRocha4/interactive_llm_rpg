@@ -57,14 +57,30 @@
                 </svg>
                 <canvas id="particulasCena" class="particulas-cena" aria-hidden="true"></canvas>
                 <div class="etiquetas-cena">
+<<<<<<< Updated upstream
                     <span class="etiqueta-ativa"><span aria-hidden="true">◆</span> Mata fechada</span>
+=======
+                    <span class="etiqueta-ativa"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.25"/><circle cx="8" cy="8" r="1.25"/><path d="M8 0v3M8 13v3M0 8h3m10 0h3"/></svg> Mata fechada</span>
+>>>>>>> Stashed changes
                     <span class="etiqueta-alerta"><span aria-hidden="true">✦</span> Sinais da Praga</span>
                 </div>
             </div>
             <div class="narrador">
                 <div class="narrador-topo"><span class="selo-narrador" aria-hidden="true">✦</span><p class="rotulo">O Narrador</p><span class="linha-ornamental" aria-hidden="true"></span></div>
+<<<<<<< Updated upstream
                 <div class="narracao-rolagem" tabindex="0" role="region" aria-label="Texto do narrador"><p id="narracao" class="narracao" aria-live="polite">{{ estado_inicial.narracao }}</p></div>
                 <div class="objetivo-cena"><span class="objetivo-icone" aria-hidden="true">◈</span><span><strong>Objetivo</strong> <span id="objetivoAtual">{{ estado_inicial.objetivo }}</span></span></div>
+=======
+                <p id="narracao" class="narracao" aria-live="polite">{{ estado_inicial.narracao }}</p>
+                <div class="objetivo-cena"><span class="objetivo-icone" aria-hidden="true">◈</span><strong>Objetivo</strong><span id="objetivoAtual">{{ estado_inicial.objetivo }}</span></div>
+                <details class="historico-acoes">
+                    <summary id="tituloHistoricoAcoes" class="rotulo">Últimas ações</summary>
+                    <p id="historicoAcoesVazio"{% if estado_inicial.ultimas_acoes %} hidden{% endif %}>Nenhuma ação concluída ainda.</p>
+                    <ul id="listaUltimasAcoes" tabindex="0" aria-labelledby="tituloHistoricoAcoes"{% if not estado_inicial.ultimas_acoes %} hidden{% endif %}>
+                        {% for acao in estado_inicial.ultimas_acoes %}<li>{{ acao }}</li>{% endfor %}
+                    </ul>
+                </details>
+>>>>>>> Stashed changes
             </div>
         </section>
 
@@ -72,9 +88,10 @@
             <form id="formAcao" class="acao-form">
                 <div class="acao-campo">
                     <label for="inputAcao" class="rotulo">O que você quer fazer?</label>
-                    <textarea id="inputAcao" rows="3" required placeholder="Ex.: avançar em silêncio até o tronco caído"></textarea>
+                    <textarea id="inputAcao" rows="2" maxlength="500" required placeholder="Ex.: avançar em silêncio até o tronco caído"></textarea>
                     <p id="aviso" class="aviso" role="alert"></p>
                 </div>
+<<<<<<< Updated upstream
                 <div class="acao-dado">
                     <div id="casaDado" class="casa-dado">
                     <button type="button" id="dado" class="dado-3d" aria-label="Rolar o dado d20" disabled>
@@ -84,6 +101,9 @@
                     </button>
                     <p id="resultadoDado" class="resultado-dado" aria-live="polite">Aguardando uma rolagem</p>
                     </div>
+=======
+                <div class="acao-controles">
+>>>>>>> Stashed changes
                     <button type="submit" id="btnEnviar" class="btn-enviar">Enviar ação <span aria-hidden="true">↗</span></button>
                     <button type="button" id="btnAceitarPoder" class="btn-enviar" hidden>Aceitar o poder — custa 1 de infecção</button>
                     <p id="feedbackEnvio" class="feedback-envio" role="status" aria-live="polite"></p>
@@ -103,6 +123,7 @@
             <button type="button" id="btnLateral" class="btn-lateral" aria-expanded="true">Recolher painel</button>
             <section class="painel ficha" aria-label="Personagem">
                 <div class="ficha-cabecalho"><div><p class="rotulo">Sua ficha</p><h2 id="personagemNome">{{ ficha.nome }}</h2></div><span class="nivel">Nível {{ ficha.nivel }}</span><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoFicha" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
+<<<<<<< Updated upstream
                 <div class="vitais">
                 <div class="status">
                     <div class="status-rotulo"><span aria-hidden="true">♥</span><span>Corações</span></div>
@@ -127,6 +148,33 @@
                 </div>
 
                 <div class="bolsa"><span><span aria-hidden="true">◈</span> Ouro <b id="valorOuro">{{ ficha.ouro }}</b></span><span id="blocoDivida"{% if not ficha.divida %} hidden{% endif %}><span aria-hidden="true">⌁</span> Dívida <b id="valorDivida">{{ ficha.divida }}</b></span></div>
+=======
+                <div class="vitalidade">
+                    <div class="status">
+                        <div class="status-rotulo"><span aria-hidden="true">♥</span><span>Corações</span></div>
+                        <div class="medidor" id="barraCoracoes" role="meter" aria-label="Corações" aria-valuemin="0" aria-valuemax="6" aria-valuenow="6">
+                            <div class="marcadores" aria-hidden="true"><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span><span class="segmento ativo">♥</span></div>
+                            <span class="medidor-valor" id="valorCoracoes">6/6</span>
+                        </div>
+                    </div>
+                    <div class="status">
+                        <div class="status-rotulo"><span aria-hidden="true">✣</span><span>Infecção da Praga</span></div>
+                        <div class="medidor medidor-infeccao" id="barraInfeccao" role="meter" aria-label="Infecção da Praga" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+                            <div class="marcadores" aria-hidden="true"><span class="segmento">✦</span><span class="segmento">✦</span><span class="segmento">✦</span><span class="segmento">✦</span><span class="segmento">✦</span></div>
+                            <span class="medidor-valor" id="valorInfeccao">0/5</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="conteudoFicha" class="conteudo-recolhivel">
+                <div class="identidade" aria-label="Identidade do personagem">
+                    <span id="pelagem">Pelagem marrom</span><span id="oficio">Lutador</span><span id="defeito">Cheiro de Pântano</span>
+                </div>
+
+                <div class="saldo" aria-label="Ouro e dívida">
+                    <span>◈ Ouro <b id="valorOuro">{{ ficha.ouro }}</b></span>
+                    <span id="linhaDivida"{% if not ficha.divida %} hidden{% endif %}>⌁ Dívida <b id="valorDivida">{{ ficha.divida }}</b></span>
+                </div>
+>>>>>>> Stashed changes
                 <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">⚒</span><span>Equipamento</span></div><div id="equipamento">Machado de pedra</div></div>
                 <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">◉</span><span>Condição</span></div><div id="condicao">Em pé</div></div>
                 <div class="status status-texto"><div class="status-rotulo"><span aria-hidden="true">✧</span><span>Técnica</span></div><div id="tecnica">Bater no Peito</div></div>
@@ -161,6 +209,7 @@
     <!-- Janela "Primeiro Contexto": abre ao carregar a tela e desfoca o jogo por trás. -->
     <dialog id="modalContexto" class="modal-contexto" aria-labelledby="tituloContexto">
         <form id="formContexto" class="modal-contexto-corpo" novalidate>
+<<<<<<< Updated upstream
             <button type="button" id="btnFecharContexto" class="modal-fechar" aria-label="Fechar" title="Fechar">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
             </button>
@@ -192,6 +241,38 @@
                 <button type="button" id="btnGerarContexto" class="btn-gerar-ia" aria-label="Gerar contexto com IA" title="Gerar contexto com IA">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l.9-3.8L14.6 6.5a1.4 1.4 0 0 1 2 0l.9.9a1.4 1.4 0 0 1 0 2L7.8 19.1z"/><path d="M13.4 7.7l2.9 2.9"/><path d="M18.5 15.3l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="currentColor" stroke="none"/></svg>
                 </button>
+=======
+            <h2 id="tituloContexto">Primeiro Contexto</h2>
+            <p class="contexto-intro">Escolha onde sua jornada começa.</p>
+            <div id="cardsCenario" class="cards-cenario" role="group" aria-label="Cenário inicial">
+                <button type="button" class="card-cenario" data-cenario="auria" aria-pressed="false">
+                    <span class="cenario-miniatura cenario-auria" data-imagem="{% static 'app/images/cenarios/auria.webp' %}" aria-hidden="true"></span>
+                    <span class="cenario-texto"><strong>Reino de Auria</strong><span>Uma taverna, uma dívida de 50 peças e um novo serviço.</span></span>
+                </button>
+                <button type="button" class="card-cenario" data-cenario="vesper" aria-pressed="false">
+                    <span class="cenario-miniatura cenario-vesper" data-imagem="{% static 'app/images/cenarios/vesper.webp' %}" aria-hidden="true"></span>
+                    <span class="cenario-texto"><strong>Domínio de Vesper</strong><span>Um cânion, uma carroça perdida e o Conclave de Ferro.</span></span>
+                </button>
+                <button type="button" class="card-cenario" data-cenario="obsidiana" aria-pressed="false">
+                    <span class="cenario-miniatura cenario-obsidiana" data-imagem="{% static 'app/images/cenarios/obsidiana.webp' %}" aria-hidden="true"></span>
+                    <span class="cenario-texto"><strong>Espinha de Obsidiana</strong><span>Uma visão de luz, um nome: Kon.</span></span>
+                </button>
+                <button type="button" class="card-cenario" data-cenario="" aria-pressed="true">
+                    <span class="cenario-miniatura cenario-personalizado" data-imagem="{% static 'app/images/cenarios/personalizado.webp' %}" aria-hidden="true"></span>
+                    <span class="cenario-texto"><strong>Crie seu começo</strong><span>Imagine a primeira cena da sua jornada.</span></span>
+                </button>
+            </div>
+            <select id="seletorCenario" class="so-leitor" tabindex="-1" aria-hidden="true" hidden>
+                    <option value="">Criar uma abertura livre</option>
+                    {% for cenario in cenarios %}
+                        <option value="{{ cenario.id }}" data-resumo="{{ cenario.resumo_curto }}">{{ cenario.nome }}</option>
+                    {% endfor %}
+            </select>
+            <div class="contexto-campo">
+                <label for="inputContexto" class="rotulo">Como começa sua história?</label>
+                <textarea id="inputContexto" class="contexto-input" rows="3" maxlength="300" placeholder="Descreva como a história começa (até 300 caracteres)."></textarea>
+                <span id="contadorContexto" class="contador-contexto" aria-live="polite">0/300</span>
+>>>>>>> Stashed changes
             </div>
             <div class="contexto-rodape">
                 <p id="avisoContexto" class="aviso" role="alert"></p>
@@ -200,11 +281,26 @@
         </form>
     </dialog>
 
+<<<<<<< Updated upstream
     <dialog id="palcoDado" class="palco-dado" aria-labelledby="tituloPalco">
         <h2 id="tituloPalco">Role o dado</h2>
         <div id="palcoCasa" class="casa-dado"></div>
         <p id="avisoPalco" class="aviso" role="alert"></p>
         <button type="button" id="btnFecharPalco" class="btn-voltar" hidden>Voltar ao jogo</button>
+=======
+    <dialog id="modalRolagem" class="modal-rolagem" aria-labelledby="tituloRolagem">
+        <div class="modal-rolagem-corpo">
+            <h2 id="tituloRolagem">Teste de destino</h2>
+            <p id="instrucaoRolar" class="instrucao-rolar">Clique para rolar</p>
+            <button type="button" id="dado" class="dado-3d" aria-label="Rolar o dado d20" disabled>
+                <span id="dadoFallback" class="dado-fallback" aria-hidden="true">20</span>
+                <canvas hidden aria-hidden="true"></canvas>
+                <span id="explosaoCritica" class="explosao-critica" aria-hidden="true"></span>
+            </button>
+            <p id="resultadoDado" class="resultado-dado" aria-live="polite">Aguardando uma rolagem</p>
+            <p id="avisoRolagem" class="aviso-rolagem" role="alert"></p>
+        </div>
+>>>>>>> Stashed changes
     </dialog>
 
     <script type="importmap">

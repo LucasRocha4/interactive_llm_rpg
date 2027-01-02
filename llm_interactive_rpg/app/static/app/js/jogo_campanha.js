@@ -26,6 +26,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
     form: $('formAcao'), input: $('inputAcao'), aviso: $('aviso'), btnEnviar: $('btnEnviar'),
     dado: $('dado'), dadoFallback: $('dadoFallback'), resultadoDado: $('resultadoDado'), feedback: $('feedbackEnvio'),
+    modalRolagem: $('modalRolagem'), instrucaoRolar: $('instrucaoRolar'), avisoRolagem: $('avisoRolagem'),
     particulasCena: $('particulasCena'), explosaoCritica: $('explosaoCritica'),
     narracao: $('narracao'), local: $('localAtual'), nomePersonagem: $('personagemNome'),
     objetivo: $('objetivoAtual'),
@@ -35,8 +36,12 @@ const el = {
     equipamento: $('equipamento'), condicao: $('condicao'), tecnica: $('tecnica'),
     pelagem: $('pelagem'), oficio: $('oficio'), defeito: $('defeito'),
     inventario: $('listaInventario'), inimigos: $('listaInimigos'), npcs: $('listaNpcs'),
+<<<<<<< Updated upstream
     ouro: $('valorOuro'), divida: $('valorDivida'), blocoDivida: $('blocoDivida'),
     palco: $('palcoDado'), palcoCasa: $('palcoCasa'), casaDado: $('casaDado'), avisoPalco: $('avisoPalco'), btnFecharPalco: $('btnFecharPalco'), btnAceitarPoder: $('btnAceitarPoder'),
+=======
+    ouro: $('valorOuro'), divida: $('valorDivida'), linhaDivida: $('linhaDivida'), btnAceitarPoder: $('btnAceitarPoder'),
+>>>>>>> Stashed changes
     atributos: { garra: $('atributoGarra'), manha: $('atributoManha'), pulo: $('atributoPulo'), acaso: $('atributoAcaso') },
 };
 
@@ -214,7 +219,7 @@ function mostrarUltimasAcoes(acoes) {
     el.historicoVazio.hidden = itens.length > 0;
 }
 
-function mostrarResposta(dados, { adiarNarracao = false } = {}) {
+function mostrarResposta(dados, { adiarNarracao = false, manterRolagem = false } = {}) {
     if (dados.narracao !== undefined && !adiarNarracao) atualizarComTransicao(el.narracao, dados.narracao);
     if (dados.local_atual !== undefined) atualizarComTransicao(el.local, dados.local_atual);
     if (dados.objetivo !== undefined) el.objetivo.textContent = dados.objetivo;
@@ -224,13 +229,20 @@ function mostrarResposta(dados, { adiarNarracao = false } = {}) {
     if (dados.ouro !== undefined) el.ouro.textContent = String(dados.ouro);
     if (dados.divida !== undefined) {
         el.divida.textContent = String(dados.divida);
+<<<<<<< Updated upstream
         el.blocoDivida.hidden = !Number(dados.divida);
+=======
+        el.linhaDivida.hidden = Number(dados.divida) <= 0;
+>>>>>>> Stashed changes
     }
     if (dados.poder_disponivel !== undefined) el.btnAceitarPoder.hidden = !dados.poder_disponivel;
     if (Array.isArray(dados.ultimas_acoes)) mostrarUltimasAcoes(dados.ultimas_acoes);
     const ambiente = dados.ambiente ?? dados.tipo_ambiente ?? dados.environment;
     if (ambiente !== undefined) configurarAtmosfera(ambiente);
-    definirRolagemPendente(dados.rolagem_pendente);
+    if (manterRolagem) {
+        rolagemPendente = dados.rolagem_pendente || null;
+        atualizarBotoes();
+    } else definirRolagemPendente(dados.rolagem_pendente);
 }
 
 /* Atmosfera: partículas genéricas com cor e movimento recebidos do estado da cena. */
@@ -366,7 +378,20 @@ function mostrarCritico() {
 
 function definirRolagemPendente(id) {
     rolagemPendente = id || null;
-    el.resultadoDado.textContent = rolagemPendente ? 'Role o dado para resolver sua ação.' : TEXTO_DADO;
+    el.avisoRolagem.textContent = '';
+    if (rolagemPendente) {
+        el.instrucaoRolar.textContent = 'Clique para rolar';
+        el.resultadoDado.textContent = TEXTO_DADO;
+        document.body.classList.add('com-rolagem');
+        if (!el.modalRolagem.open) {
+            if (typeof el.modalRolagem.showModal === 'function') el.modalRolagem.showModal();
+            else el.modalRolagem.setAttribute('open', '');
+        }
+    } else {
+        document.body.classList.remove('com-rolagem');
+        if (el.modalRolagem.open && typeof el.modalRolagem.close === 'function') el.modalRolagem.close();
+        else el.modalRolagem.removeAttribute('open');
+    }
     atualizarBotoes();
     if (rolagemPendente) abrirPalco();
 }
@@ -391,6 +416,10 @@ function devolverDado() {
     el.casaDado.append(el.dado, el.resultadoDado);
     el.casaDado.classList.remove('vazia');
 }
+
+el.modalRolagem.addEventListener('cancel', (evento) => {
+    if (rolagemPendente) evento.preventDefault();
+});
 
 function atualizarBotoes() {
     el.dado.disabled = enviando || !rolagemPendente;
@@ -426,31 +455,47 @@ async function rolarDado() {
     if (enviando || !rolagemPendente) return;
     if (!el.palco.open) { abrirPalco(); return; }
     enviando = true;
+<<<<<<< Updated upstream
     el.aviso.textContent = '';
     el.avisoPalco.textContent = '';
     el.btnFecharPalco.hidden = true;
     el.resultadoDado.textContent = 'A sorte está sendo lançada…';
+=======
+    el.avisoRolagem.textContent = '';
+    el.instrucaoRolar.textContent = 'A sorte está sendo lançada…';
+    el.resultadoDado.textContent = '';
+>>>>>>> Stashed changes
     atualizarBotoes();
     try {
         const dados = await enviarParaServidor({ campanha_id: campanhaId, rolagem_id: rolagemPendente });
-        mostrarResposta(dados, { adiarNarracao: true });
+        if (!Array.isArray(dados.rolagens) || !dados.rolagens.every((n) => Number.isInteger(n) && n >= 1 && n <= 20)) {
+            throw new Error('O servidor retornou uma rolagem inválida. Tente novamente.');
+        }
+        mostrarResposta(dados, { adiarNarracao: true, manterRolagem: true });
         el.input.value = '';
         for (const [indice, valor] of dados.rolagens.entries()) {
             await animarRolagem(valor, dados.totais_testes?.[indice]);
         }
+<<<<<<< Updated upstream
         // Deixa o resultado visível por um instante antes de revelar a narração.
         await new Promise((resolver) => window.setTimeout(resolver, 1400));
         if (!rolagemPendente) fecharPalco();
+=======
+        if (!dados.rolagens.length) el.resultadoDado.textContent = 'Ação resolvida sem rolagem.';
+>>>>>>> Stashed changes
         if (dados.narracao !== undefined) {
-            await escreverNarracao(dados.narracao);
+            await new Promise((resolver) => window.setTimeout(resolver, 1200));
         }
         if (dados.rolagens.length > 1) {
             el.resultadoDado.textContent += ` · Rolagens: ${dados.rolagens.join(', ')}`;
         }
+        definirRolagemPendente(null);
+        if (dados.narracao !== undefined) await escreverNarracao(dados.narracao);
     } catch (erro) {
         definirRolagemPendente(
             erro.dados && 'rolagem_pendente' in erro.dados ? erro.dados.rolagem_pendente : rolagemPendente,
         );
+<<<<<<< Updated upstream
         el.aviso.textContent = erro.message;
         if (rolagemPendente) {
             el.avisoPalco.textContent = `${erro.message} Clique no dado para tentar de novo.`;
@@ -458,6 +503,10 @@ async function rolarDado() {
         } else {
             fecharPalco();
         }
+=======
+        el.instrucaoRolar.textContent = 'Falha ao rolar. Clique para tentar novamente.';
+        el.avisoRolagem.textContent = erro.message || 'Não foi possível rolar o dado. Tente novamente.';
+>>>>>>> Stashed changes
     } finally {
         enviando = false;
         atualizarBotoes();
@@ -664,10 +713,14 @@ function criarDado3D() {
 
 const modal = {
     dialog: $('modalContexto'), form: $('formContexto'), input: $('inputContexto'), aviso: $('avisoContexto'),
+<<<<<<< Updated upstream
     btnIa: $('btnGerarContexto'), btnComecar: $('btnComecar'), btnFechar: $('btnFecharContexto'),
     cartoes: $('cartoes'), campoLivre: $('campoLivre'),
+=======
+    btnComecar: $('btnComecar'), seletor: $('seletorCenario'), cards: $('cardsCenario'),
+    contador: $('contadorContexto'),
+>>>>>>> Stashed changes
 };
-let gerandoContexto = false;
 let iniciandoHistoria = false;
 
 function cenarioEscolhido() {
@@ -675,15 +728,22 @@ function cenarioEscolhido() {
 }
 
 function atualizarBotoesContexto() {
+<<<<<<< Updated upstream
     const ocupado = gerandoContexto || iniciandoHistoria;
     modal.btnIa.disabled = ocupado;
     modal.btnComecar.disabled = ocupado || cenarioEscolhido() === undefined;
     modal.cartoes.disabled = ocupado;
+=======
+    const ocupado = iniciandoHistoria;
+    modal.btnComecar.disabled = ocupado;
+    modal.seletor.disabled = ocupado;
+>>>>>>> Stashed changes
     modal.input.readOnly = ocupado;
-    modal.btnIa.classList.toggle('gerando', gerandoContexto);
+    modal.cards.querySelectorAll('.card-cenario').forEach((card) => { card.disabled = ocupado; });
 }
 
 function atualizarSelecaoCenario() {
+<<<<<<< Updated upstream
     modal.campoLivre.hidden = cenarioEscolhido() !== '';
     modal.aviso.textContent = '';
     atualizarBotoesContexto();
@@ -703,6 +763,20 @@ function ativarInclinacao(cartao) {
         corpo.style.setProperty('--by', `${y * 100}%`);
     });
     cartao.addEventListener('pointerleave', () => corpo.removeAttribute('style'));
+=======
+    const fixo = Boolean(modal.seletor.value);
+    modal.cards.querySelectorAll('.card-cenario').forEach((card) => {
+        card.setAttribute('aria-pressed', String(card.dataset.cenario === modal.seletor.value));
+    });
+    modal.input.hidden = fixo;
+    modal.input.previousElementSibling.hidden = fixo;
+    modal.contador.hidden = fixo;
+}
+
+function selecionarCenario(card) {
+    modal.seletor.value = card.dataset.cenario;
+    atualizarSelecaoCenario();
+>>>>>>> Stashed changes
 }
 
 function abrirContexto() {
@@ -710,6 +784,10 @@ function abrirContexto() {
     if (typeof modal.dialog.showModal === 'function') modal.dialog.showModal();
     else modal.dialog.setAttribute('open', '');
     modal.cartoes.querySelector('input').focus();
+}
+
+function impedirFechamentoContexto(evento) {
+    evento.preventDefault();
 }
 
 function fecharContexto() {
@@ -720,6 +798,7 @@ function fecharContexto() {
     }
 }
 
+<<<<<<< Updated upstream
 async function gerarContextoComIa() {
     if (gerandoContexto || iniciandoHistoria) return;
     gerandoContexto = true;
@@ -745,6 +824,11 @@ async function gerarContextoComIa() {
 async function comecarHistoria() {
     if (gerandoContexto || iniciandoHistoria || cenarioEscolhido() === undefined) return;
     const tema = cenarioEscolhido() === '' ? modal.input.value.trim() : '';
+=======
+async function comecarHistoria() {
+    if (iniciandoHistoria) return;
+    const tema = modal.input.value.trim();
+>>>>>>> Stashed changes
     modal.aviso.textContent = '';
     iniciandoHistoria = true;
     atualizarBotoesContexto();
@@ -765,6 +849,7 @@ async function comecarHistoria() {
     }
 }
 
+<<<<<<< Updated upstream
 modal.btnIa.addEventListener('click', gerarContextoComIa);
 modal.cartoes.addEventListener('change', atualizarSelecaoCenario);
 modal.cartoes.querySelectorAll('.cartao').forEach(ativarInclinacao);
@@ -781,17 +866,57 @@ $('btnLateral').addEventListener('click', (evento) => {
     evento.currentTarget.textContent = fechada ? 'Abrir painel' : 'Recolher painel';
 });
 modal.btnFechar.addEventListener('click', fecharContexto);
+=======
+modal.cards.addEventListener('click', (evento) => {
+    const card = evento.target.closest('.card-cenario');
+    if (card) selecionarCenario(card);
+});
+modal.cards.addEventListener('keydown', (evento) => {
+    const cards = [...modal.cards.querySelectorAll('.card-cenario')];
+    const indice = cards.indexOf(evento.target);
+    if (indice < 0) return;
+    let proximo = null;
+    if (evento.key === 'ArrowRight' || evento.key === 'ArrowDown') proximo = (indice + 1) % cards.length;
+    if (evento.key === 'ArrowLeft' || evento.key === 'ArrowUp') proximo = (indice - 1 + cards.length) % cards.length;
+    if (evento.key === 'Home') proximo = 0;
+    if (evento.key === 'End') proximo = cards.length - 1;
+    if (proximo !== null) {
+        evento.preventDefault();
+        cards[proximo].focus();
+        cards[proximo].click();
+    }
+});
+modal.cards.querySelectorAll('.cenario-miniatura[data-imagem]').forEach((miniatura) => {
+    const imagem = new Image();
+    imagem.onload = () => miniatura.style.setProperty('--cenario-imagem', `url("${imagem.src}")`);
+    imagem.src = miniatura.dataset.imagem;
+});
+const ponteiroPreciso = window.matchMedia('(hover: hover) and (pointer: fine)');
+const movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
+if (ponteiroPreciso.matches && !movimentoReduzido.matches) {
+    modal.cards.querySelectorAll('.card-cenario').forEach((card) => {
+        card.addEventListener('pointermove', (evento) => {
+            const caixa = card.getBoundingClientRect();
+            const x = (evento.clientX - caixa.left) / caixa.width;
+            const y = (evento.clientY - caixa.top) / caixa.height;
+            card.style.transform = `perspective(700px) rotateX(${(0.5 - y) * 7}deg) rotateY(${(x - 0.5) * 7}deg) scale(1.025)`;
+            card.style.setProperty('--brilho-x', `${x * 100}%`);
+            card.style.setProperty('--brilho-y', `${y * 100}%`);
+        });
+        card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+    });
+}
+modal.seletor.addEventListener('change', atualizarSelecaoCenario);
+modal.dialog.addEventListener('cancel', impedirFechamentoContexto);
+>>>>>>> Stashed changes
 modal.dialog.addEventListener('close', () => document.body.classList.remove('com-modal'));
 modal.form.addEventListener('submit', (evento) => {
     evento.preventDefault();
     comecarHistoria();
 });
-modal.input.addEventListener('input', () => { if (!gerandoContexto && !iniciandoHistoria) modal.aviso.textContent = ''; });
-modal.input.addEventListener('keydown', (evento) => {
-    if (evento.key === 'Enter' && (evento.ctrlKey || evento.metaKey) && !evento.isComposing) {
-        evento.preventDefault();
-        modal.form.requestSubmit();
-    }
+modal.input.addEventListener('input', () => {
+    modal.contador.textContent = `${modal.input.value.length}/300`;
+    if (!iniciandoHistoria) modal.aviso.textContent = '';
 });
 el.btnAceitarPoder.addEventListener('click', async () => {
     if (enviando || rolagemPendente) return;

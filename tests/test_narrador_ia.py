@@ -7,12 +7,17 @@ from llm_interactive_rpg.app.pipeline.narrador_ia import (
     narrar_resultado,
     narrativa_fallback,
 )
+<<<<<<< Updated upstream
 from llm_interactive_rpg.app.pipeline.schemas import (
     MotivoBloqueio,
     ResultadoMotor,
     ResultadoReacaoInimigo,
     ResultadoRolagem,
 )
+=======
+from llm_interactive_rpg.app.pipeline.schemas import MotivoBloqueio, ResultadoMotor
+from app.cenarios import resumo_para_narrador
+>>>>>>> Stashed changes
 
 
 def cliente_com_respostas(*respostas):
@@ -139,5 +144,26 @@ class TestNarradorIA(TestCase):
     def test_fallback_de_bloqueio_exibe_apenas_a_restricao(self):
         _test_fallback_de_bloqueio_exibe_apenas_a_restricao()
 
+<<<<<<< Updated upstream
     def test_fallback_narra_reacao_de_inimigo_apos_acao_nao_hostil(self):
         _test_fallback_narra_reacao_de_inimigo_apos_acao_nao_hostil()
+=======
+    def test_segredos_so_entram_no_prompt_depois_da_flag_de_revelacao(self):
+        segredos = {
+            "vesper": "teste do Conclave",
+            "obsidiana": "raptou Kon para as profundezas",
+        }
+        for cenario_id, frase_secreta in segredos.items():
+            for flags, deve_aparecer in (
+                ({"conclave_respeito": False}, False),
+                ({"conclave_respeito": True}, True),
+            ):
+                with self.subTest(cenario=cenario_id, revelado=deve_aparecer):
+                    cliente = cliente_com_respostas(SimpleNamespace(text="A jornada continua."))
+                    resultado = resultado_executado()
+                    resultado.resumo_cenario = resumo_para_narrador(cenario_id, flags)
+                    with patch.dict("os.environ", {"GEMINI_API_KEY": "teste"}):
+                        narrar_resultado(resultado, cliente=cliente)
+                    prompt = cliente.models.generate_content.call_args.kwargs["contents"]
+                    self.assertEqual(frase_secreta in prompt, deve_aparecer)
+>>>>>>> Stashed changes
