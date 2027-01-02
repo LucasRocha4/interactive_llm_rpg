@@ -118,11 +118,39 @@ Para avaliar as frases da interpretadora com a API Gemini:
 python evals/rodar_interpretadora.py
 ```
 
-Esse comando faz chamadas reais ao Gemini e consome cota. Também aceita
+Para jogar conversas inteiras, com fala, memória, negociação e violência, e
+comparar modelos de narrador:
+
+```bash
+python evals/rodar_conversas.py --conversa C01_mil_pecas --narrador gemini-3.5-flash-lite
+```
+
+Na cota gratuita, rode uma ou duas conversas por vez: o script espera o limite
+por minuto, mas não o diário. Leia também os textos; a nota só cobre falhas objetivas.
+
+Os dois comandos fazem chamadas reais ao Gemini e consomem cota. O primeiro também aceita
 `--categoria`, `--limite` e `--pausa` para filtrar ou espaçar as chamadas; não
 faz parte do CI.
 
 Consulte [ESTADO_ATUAL.md](ESTADO_ATUAL.md) para os contratos e limites atuais.
+
+## Frontend (ilhas React + Vite)
+
+O Django continua renderizando todas as páginas. O React entra como "ilhas" montadas só onde existe o
+container (`#tetragon-bg-root`, `#tetragon-intro-carousel-root`, `#tetragon-dice-root`). Sem build (ou com JS
+desligado) as páginas degradam para o HTML do servidor.
+
+```bash
+cd llm_interactive_rpg/frontend
+npm install
+npm run build     # gera app/static/dist/ (+ .vite/manifest.json), lido pela template tag {% vite_assets %}
+npm run dev       # HMR em http://localhost:5173; rode o Django com TETRAGON_VITE_DEV=1
+```
+
+- Componentes do React Bits ficam em `frontend/src/components/reactbits/` (código-fonte copiado do registro oficial).
+- O dado expõe `window.TetragonDice.roll({ sides, result, label, modifier, onSettled })`; `result` pode ser
+  um número, uma Promise ou uma função chamada quando o jogador arremessa. O número vem sempre do motor de regras.
+- `app/static/dist/` não é versionado: rode `npm run build` no deploy.
 
 ## Executar com Docker
 

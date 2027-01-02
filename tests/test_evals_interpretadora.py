@@ -1,9 +1,13 @@
 import json
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
 from app.pipeline.parser_ia import criar_cena_atual
 from app.pipeline.schemas import AlvoJogador, IntentJogador
+from app.cenarios import carregar_cenario
+from evals.rodar_conversas import CAMINHO_CONVERSAS, avaliar_turno, jogar
 from evals.rodar_interpretadora import (
     PERSONAGEM,
     CAMINHO_CASOS,
@@ -115,3 +119,44 @@ class TestEvalsInterpretadora(SimpleTestCase):
             alvo=AlvoJogador(tipo='inimigo', id='rato_01'),
         )
         self.assertFalse(validar_resultado_declarado(intent, 'Tirei 1, mas ataco o rato.'))
+
+
+class TestEvalsConversas(SimpleTestCase):
+    def test_conversas_usam_cenarios_e_valores_existentes(self):
+        conversas = json.loads(CAMINHO_CONVERSAS.read_text(encoding='utf-8'))
+        self.assertEqual(len({c['id'] for c in conversas}), len(conversas))
+        for conversa in conversas:
+            cenas = carregar_cenario(conversa['cenario'])['cenas']
+            for turno in conversa['turnos']:
+                self.assertTrue(turno['texto'])
+                self.assertIn(turno.get('local', 'taverna_auria'), cenas)
+
+    def test_avaliacao_aponta_cada_tipo_de_falha(self):
+        obtido = {
+            'intencao': 'falar', 'abordagem': None, 'missao': 'disponivel', 'local': 'taverna_auria',
+            'narracao': 'O taverneiro ri.', 'fallback': False,
+        }
+        self.assertEqual(avaliar_turno({'intencao': ['falar'], 'contem_algum': ['ri']}, obtido, []), [])
+        falhas = avaliar_turno(
+            {'intencao': ['mover'], 'missao': 'cancelada', 'contem_algum': ['mil']},
+            {**obtido, 'fallback': True}, ['O taverneiro ri.'],
+        )
+        self.assertEqual(len(falhas), 5)
+
+    def test_conversa_completa_com_modelo_falso(self):
+        def gerar(*, model, contents, config):
+            if config.response_schema is IntentJogador:
+                return SimpleNamespace(parsed=IntentJogador(
+                    intencao='falar', alvo=AlvoJogador(tipo='npc', id='taverneiro_auria'),
+                    abordagem='pechinchar', valor_pedido=1000,
+                ))
+            return SimpleNamespace(text='"Mil? Nem morto!", ri o taverneiro.')
+
+        cliente = SimpleNamespace(models=SimpleNamespace(list=lambda: [], generate_content=gerar))
+        conversa = {'id': 'x', 'cenario': 'auria', 'semente': 1, 'turnos': [
+            {'texto': 'mil peças!', 'abordagem': ['pechinchar'], 'missao': 'disponivel', 'contem_algum': ['mil']},
+        ]}
+        with patch.dict('os.environ', {'GEMINI_API_KEY': 'teste'}):
+            turno = jogar(conversa, cliente, 'modelo')['turnos'][0]
+        self.assertEqual(turno['falhas'], [])
+        self.assertIn('1000 peças', turno['fatos'][0])

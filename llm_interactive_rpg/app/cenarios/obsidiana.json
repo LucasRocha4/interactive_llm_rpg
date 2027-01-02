@@ -16,7 +16,12 @@
       "id": "moradora_fenda",
       "nome": "Moradora do vilarejo",
       "tipo": "npc",
-      "descricao": "Já ouviu o nome Kon e aponta o caminho para Vesper."
+      "descricao": "Já ouviu o nome Kon e aponta o caminho para Vesper.",
+      "personalidade": "Gentil, assustada e supersticiosa.",
+      "quer": "Que o jogador leve a estranheza da árvore para longe do vilarejo.",
+      "fala": "Voz baixa, muitas reticências.",
+      "limites": "Não vai até Vesper.",
+      "sabe": "Já ouviu o nome Kon de viajantes vindos de Vesper. A árvore virou pó diante dela."
     }
   ],
   "locais": [

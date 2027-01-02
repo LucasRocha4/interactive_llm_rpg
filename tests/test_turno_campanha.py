@@ -107,7 +107,9 @@ class TestTurnoCampanha(TestCase):
         dados = json.loads(cliente.models.generate_content.call_args.kwargs['contents'])['resultado_do_motor']
         self.assertEqual(dados['abertura_salva'], '')
         self.assertEqual(dados['turnos_anteriores'][0]['alvo'], 'Rio')
-        self.assertNotIn('Vou para o <rio>', json.dumps(dados))
+        self.assertEqual(dados['turnos_anteriores'][0]['jogador'], 'Vou para o <rio>')
+        enviado = json.loads(cliente.models.generate_content.call_args.kwargs['contents'])
+        self.assertEqual(enviado['fala_do_jogador'], 'Examino o barril')
 
         pagina = self.client.get(reverse('jogo_campanha', args=[self.campanha.pk]))
         self.assertContains(pagina, 'Você examina o barril.')

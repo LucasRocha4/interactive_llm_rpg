@@ -16,7 +16,90 @@
       "id": "taverneiro_auria",
       "nome": "Taverneiro de Auria",
       "tipo": "npc",
-      "descricao": "O dono da taverna que oferece trabalhos de escolta."
+      "descricao": "O dono da taverna que oferece trabalhos de escolta.",
+      "personalidade": "Rabugento de bom coração, pão-duro assumido, já ouviu toda desculpa de devedor.",
+      "quer": "Despachar a carga hoje e, um dia, rever as cinquenta peças da dívida.",
+      "fala": "Frases curtas e sarcásticas; chama o jogador de 'macaco' ou 'devedor'.",
+      "limites": "Não perdoa a dívida, não paga adiantado e não tem fortuna: a taverna mal se sustenta.",
+      "sabe": "A carga é sal negro encomendado por Brás, na Fenda do Meio. A estrada da Espinha tem lobos famintos. O cocheiro já espera lá fora.",
+      "segredo": "o último escolteiro voltou com a mão cinzenta da Praga, e ninguém em Auria quis mais fazer essa rota.",
+      "negociacao": {
+        "base": 8,
+        "teto": 12
+      },
+      "resistencia": {
+        "persuadir": "media",
+        "intimidar": "dificil",
+        "enganar": "media"
+      },
+      "combate": {
+        "defesa": 11,
+        "coracoes": {
+          "atual": 8,
+          "maximo": 8
+        },
+        "atributos": {
+          "garra": 2,
+          "manha": 1,
+          "pulo": 0,
+          "acaso": 1
+        },
+        "ataque": {
+          "atributo_id": "garra",
+          "dano": 1
+        }
+      }
+    },
+    {
+      "id": "bras_fenda",
+      "nome": "Brás, o quarteleiro",
+      "tipo": "npc",
+      "descricao": "Recebe as cargas e cuida da barreira de sal negro.",
+      "personalidade": "Metódico, cansado e honesto até demais.",
+      "quer": "Sal suficiente para a barreira aguentar mais uma semana.",
+      "fala": "Fala em listas e contas, sempre conferindo tudo duas vezes.",
+      "limites": "Não abre a barreira para curiosos sem avisar do risco e não dá ouro além do combinado.",
+      "sabe": "O sal negro contém a Praga, mas não a mata. A mancha avançou três passos nesta semana. Nilo, um Batedor da Borda, está lá fora.",
+      "segredo": "as manchas surgem em pontos simétricos do mapa, e a próxima deve nascer debaixo de Auria.",
+      "resistencia": {
+        "persuadir": "facil",
+        "intimidar": "media",
+        "enganar": "dificil"
+      }
+    },
+    {
+      "id": "salvia_fenda",
+      "nome": "Sálvia, a mercadora",
+      "tipo": "npc",
+      "descricao": "Vende de tudo um pouco e compra o que ninguém explica.",
+      "personalidade": "Encantadora, curiosa e escorregadia.",
+      "quer": "Cinza da Praga para revender em Vesper, sem que a Vigília saiba.",
+      "fala": "Responde perguntas com perguntas e elogia antes de mentir.",
+      "limites": "Nunca admite contrabando e não faz fiado.",
+      "sabe": "Viajantes falam de um nome, Kon, para os lados de Vesper. O Conclave de Ferro paga bem por notícias da Praga.",
+      "segredo": "ela trabalha para os Contrabandistas de Cinzas e tem um comprador dentro da própria Ordem da Vigília.",
+      "resistencia": {
+        "persuadir": "media",
+        "intimidar": "media",
+        "enganar": "dificil"
+      }
+    },
+    {
+      "id": "nilo_batedor",
+      "nome": "Nilo, batedor da borda",
+      "tipo": "npc",
+      "descricao": "Explorador de braço enfaixado que mapeia a Praga.",
+      "personalidade": "Irônico, corajoso e com pressa de quem conta os dias.",
+      "quer": "Terminar o mapa antes que o braço endureça por completo.",
+      "fala": "Humor negro e respostas diretas.",
+      "limites": "Não deixa ninguém tocar no cristal sem avisar do perigo.",
+      "sabe": "Ficar muito tempo na cinza adoece. O cristal pulsa mais forte à noite. Ruínas antigas ficam sob as manchas.",
+      "segredo": "ele é um Marcado: o braço necrosado sente a Praga chegar antes de todo mundo.",
+      "resistencia": {
+        "persuadir": "facil",
+        "intimidar": "dificil",
+        "enganar": "media"
+      }
     }
   ],
   "locais": [
@@ -35,12 +118,35 @@
     {
       "id": "fenda_do_meio",
       "nome": "Fenda do Meio"
+    },
+    {
+      "id": "estrada_espinha",
+      "nome": "Estrada da Espinha"
+    },
+    {
+      "id": "borda_cinzenta",
+      "nome": "Borda Cinzenta"
     }
   ],
   "objetos": [
     {
       "id": "carga_auria",
       "nome": "Carga para a Fenda do Meio",
+      "tipo": "objeto"
+    },
+    {
+      "id": "quadro_avisos",
+      "nome": "Quadro de avisos",
+      "tipo": "objeto"
+    },
+    {
+      "id": "barreira_sal",
+      "nome": "Barreira de sal negro",
+      "tipo": "objeto"
+    },
+    {
+      "id": "cristal_praga",
+      "nome": "Cristal pulsante",
       "tipo": "objeto"
     }
   ],
@@ -57,7 +163,8 @@
       "missao_escolta_aceita": "em_andamento",
       "missao_escolta_recusada": "recusada",
       "missao_escolta_ignorada": "ignorada"
-    }
+    },
+    "contratante_id": "taverneiro_auria"
   },
   "recompensa": {
     "ouro": 8
@@ -97,7 +204,8 @@
           "id": "rua_auria",
           "descricao": "A rua de Auria, logo depois da porta da taverna."
         }
-      ]
+      ],
+      "descricao": "Salão baixo de mármore velho e vigas escuras, cheiro de cerveja e ensopado, poucos fregueses e a carga empilhada junto à porta."
     },
     "carroca": {
       "nome": "Carroça de carga",
@@ -106,7 +214,13 @@
           "id": "cocheiro_auria",
           "nome": "Cocheiro de Auria",
           "tipo": "npc",
-          "descricao": "Um cocheiro calado que cuida da carroça e aguarda a partida."
+          "descricao": "Um cocheiro calado que cuida da carroça e aguarda a partida.",
+          "personalidade": "Lacônico, supersticioso e observador.",
+          "quer": "Chegar à Fenda antes de escurecer, e inteiro.",
+          "fala": "Poucas palavras, pausas longas, provérbios de estrada.",
+          "limites": "Não entra em terra cinzenta e não decide pagamento.",
+          "sabe": "Os lobos atacam onde a estrada estreita. Barulho alto às vezes os afasta. A carga vai para Brás.",
+          "segredo": "os lobos da estrada não uivam mais: a Praga os alcançou."
         }
       ],
       "objetos": [
@@ -124,8 +238,8 @@
       ],
       "saidas": [
         {
-          "id": "fenda_do_meio",
-          "descricao": "A estrada que leva à Fenda do Meio."
+          "id": "estrada_espinha",
+          "descricao": "A estrada da Espinha de Obsidiana, que leva à Fenda do Meio."
         },
         {
           "id": "taverna_auria",
@@ -135,12 +249,15 @@
           "id": "rua_auria",
           "descricao": "A rua de Auria."
         }
-      ]
+      ],
+      "descricao": "Carroça coberta com lona, mula impaciente e sacos que deixam um rastro de grãos pretos."
     },
     "rua_auria": {
       "nome": "Rua de Auria",
       "npcs": [],
-      "objetos": [],
+      "objetos": [
+        "quadro_avisos"
+      ],
       "sinais": [],
       "saidas": [
         {
@@ -152,14 +269,124 @@
           "descricao": "A carroça de carga, parada junto à taverna.",
           "sinal_implicito": "missao_escolta_aceita"
         }
+      ],
+      "descricao": "Rua de mármore claro e poeira dourada, com um quadro de avisos e o brasão da Ordem da Vigília na esquina.",
+      "aparicoes": [
+        {
+          "se_flag": "procurado_pela_vigilia",
+          "inimigo": {
+            "id": "guarda_vigilia",
+            "nome": "Guarda da Vigília",
+            "tipo": "inimigo",
+            "defesa": 12,
+            "protecao": 0,
+            "coracoes": {
+              "atual": 8,
+              "maximo": 8
+            },
+            "nivel": 1,
+            "atributos": {
+              "garra": 2,
+              "pulo": 1,
+              "acaso": 1
+            },
+            "ataque": {
+              "atributo_id": "garra",
+              "dano": 1
+            }
+          }
+        }
       ]
     },
     "fenda_do_meio": {
       "nome": "Fenda do Meio",
-      "npcs": [],
-      "objetos": [],
+      "descricao": "Desfiladeiro neutro tomado por tendas e lamparinas, mercadores dos dois reinos e uma barreira de sal negro ao fundo.",
+      "npcs": [
+        "bras_fenda",
+        "salvia_fenda"
+      ],
+      "objetos": [
+        "barreira_sal"
+      ],
       "sinais": [],
-      "saidas": []
+      "saidas": [
+        {
+          "id": "borda_cinzenta",
+          "descricao": "A trilha além da barreira de sal, rumo à borda cinzenta."
+        },
+        {
+          "id": "estrada_espinha",
+          "descricao": "A estrada da Espinha, de volta a Auria."
+        }
+      ]
+    },
+    "estrada_espinha": {
+      "nome": "Estrada da Espinha",
+      "descricao": "Trilha estreita entre paredões negros, vento cortante e pegadas que terminam em cinza.",
+      "npcs": [],
+      "objetos": [
+        "carga_auria"
+      ],
+      "inimigos": [
+        {
+          "id": "lobo_cinzento",
+          "nome": "Lobo cinzento",
+          "tipo": "inimigo",
+          "defesa": 11,
+          "protecao": 0,
+          "coracoes": {
+            "atual": 6,
+            "maximo": 6
+          },
+          "nivel": 1,
+          "atributos": {
+            "garra": 1,
+            "pulo": 1,
+            "acaso": 0
+          },
+          "ataque": {
+            "atributo_id": "pulo",
+            "dano": 1
+          }
+        }
+      ],
+      "sinais": [],
+      "saidas": [
+        {
+          "id": "fenda_do_meio",
+          "descricao": "A passagem adiante, que desce até a Fenda do Meio.",
+          "bloqueio": {
+            "tipo": "combate",
+            "motivo": "O lobo cinzento barra a passagem e a mula se recusa a avançar.",
+            "pendencia": "O animal não sente dor e não sai da trilha enquanto estiver de pé."
+          }
+        },
+        {
+          "id": "carroca",
+          "descricao": "Recuar com a carroça até a porta da taverna."
+        }
+      ]
+    },
+    "borda_cinzenta": {
+      "nome": "Borda Cinzenta",
+      "descricao": "Terra sem cor, pesada como cinza molhada, árvores quebradiças e um cristal que pulsa devagar no centro.",
+      "npcs": [
+        "nilo_batedor"
+      ],
+      "objetos": [
+        "cristal_praga"
+      ],
+      "sinais": [],
+      "saidas": [
+        {
+          "id": "fenda_do_meio",
+          "descricao": "De volta à barreira de sal e às tendas da Fenda."
+        }
+      ]
     }
+  },
+  "consequencia_ataque": {
+    "flag": "procurado_pela_vigilia",
+    "fato": "Alguém grita pela Ordem da Vigília; em Auria, agressão não passa em branco."
   }
 }

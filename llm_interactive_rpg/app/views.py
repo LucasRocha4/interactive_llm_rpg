@@ -20,7 +20,12 @@ from .cenarios import (
     migrar_cena_para_saidas,
     resumo_para_narrador,
 )
-from .motor.progressao import cena_usa_saidas, processar_progressao, texto_objetivo
+from .motor.progressao import (
+    aplicar_cena_do_cenario, cena_usa_saidas, processar_progressao, texto_objetivo,
+)
+from .motor.social import (
+    aplicar_consequencias, lembrar, pagamento_acordado, revelar_segredo, rotulo_humor,
+)
 from .forms import CharacterForm, NomePersonagemForm, RegisterForm
 from .models import Campaign, Character
 from .models.catalogos import registros_por_id
@@ -42,17 +47,26 @@ def _status_missao(estado, cenario):
     return objetivo.get('status_inicial', 'disponivel')
 
 
-def _pagar_recompensa(cenario, ficha, flags, fatos, fatos_narracao):
+def _pagar_recompensa(cenario, ficha, flags, cena):
+    """Conclui a missão e devolve quanto ouro foi pago agora."""
+    fatos = cena.setdefault('fatos', [])
     fato = f"cenario:{cenario['objetivo']['id']}"
     if fato not in fatos:
         fatos.append(fato)
     flags['objetivo_concluido'] = True
-    if not flags.get('recompensa_paga'):
-        ficha.ouro += cenario['recompensa']['ouro']
-        flags['recompensa_paga'] = True
-        ficha.save(update_fields=('ouro',))
-        if cenario['recompensa']['ouro']:
-            fatos_narracao.append('A recompensa da missão foi paga.')
+    if flags.get('recompensa_paga'):
+        return 0
+    valor = pagamento_acordado(cena, cenario['recompensa']['ouro'])
+    ficha.ouro += valor
+    flags['recompensa_paga'] = True
+    ficha.save(update_fields=('ouro',))
+    return valor
+
+
+def _anexar_pagamento(resultado, valor):
+    if valor:
+        resultado.ouro_recebido += valor
+        resultado.fatos_mundo.append(f'Você recebe {valor} peças de ouro pelo serviço.')
 
 
 def _aplicar_progressao(campanha, ficha, estado, cena, cenario, *, sinais, destino):
@@ -66,19 +80,20 @@ def _aplicar_progressao(campanha, ficha, estado, cena, cenario, *, sinais, desti
     )
     if prog.transicao_realizada:
         campanha.local_atual = cena['local_atual']
-    fatos_narracao = []
-    if prog.missao_concluida:
-        _pagar_recompensa(cenario, ficha, flags, cena.setdefault('fatos', []), fatos_narracao)
-    return prog, fatos_narracao
+    contratante = cenario['objetivo'].get('contratante_id')
+    if contratante and prog.mudancas_missao:
+        lembrar(cena, contratante, prog.mudancas_missao[0])
+    pagamento = _pagar_recompensa(cenario, ficha, flags, cena) if prog.missao_concluida else 0
+    return prog, pagamento
 
 
-def _anexar_progressao(resultado, prog, fatos_narracao):
+def _anexar_progressao(resultado, prog, pagamento):
     resultado.cena_anterior = prog.cena_anterior
     resultado.cena_atual = prog.cena_atual
     resultado.transicao_realizada = prog.transicao_realizada
     resultado.mudancas_missao = prog.mudancas_missao
     resultado.pendencia_em_cena = prog.pendencia_em_cena
-    resultado.fatos_para_narracao += fatos_narracao
+    _anexar_pagamento(resultado, pagamento)
 
 
 def _resultado_de_progressao(prog, personagem, cena):
@@ -118,6 +133,19 @@ def _json_payload(request):
     return request.POST
 
 
+def _npcs_publicos(cena):
+    """NPCs para a tela: sem regras internas e com o humor visível na descrição."""
+    memorias = cena.get('social', {}).get('npcs', {})
+    publicos = []
+    for npc in cena.get('npcs', []):
+        publico = {k: v for k, v in npc.items() if k not in {'negociacao', 'resistencia', 'combate'}}
+        humor = rotulo_humor(memorias.get(npc.get('id'), {}).get('humor', 0))
+        if humor != 'neutro':
+            publico['descricao'] = f"{npc.get('descricao', '')} Parece {humor}.".strip()
+        publicos.append(publico)
+    return publicos
+
+
 def _estado_campanha(campanha, ficha, cena, narracao=None):
     personagem = ficha.para_estado_motor()
     equipamento = personagem.get('equipamentos', [])
@@ -127,8 +155,13 @@ def _estado_campanha(campanha, ficha, cena, narracao=None):
     concluido = objetivo in cena.get('fatos', [])
     if campanha.cenario_inicial:
         cenario = carregar_cenario(campanha.cenario_inicial)
+        acordo = cena.get('social', {}).get('acordo')
+        sufixo = (
+            f' Pagamento combinado: {acordo} peças.'
+            if acordo and _status_missao(estado, cenario) in {'disponivel', 'em_andamento'} else ''
+        )
         objetivo_texto = (
-            texto_objetivo(cenario, _status_missao(estado, cenario))
+            texto_objetivo(cenario, _status_missao(estado, cenario)) + sufixo
             if 'cenas' in cenario else
             'Objetivo da missão concluído.'
             if concluido else cenario['objetivo']['descricao']
@@ -163,7 +196,7 @@ def _estado_campanha(campanha, ficha, cena, narracao=None):
         ],
         'personagem': personagem,
         'inimigos': cena.get('inimigos', []),
-        'npcs': cena.get('npcs', []),
+        'npcs': _npcs_publicos(cena),
         'locais': cena.get('locais', []),
         'objetos': cena.get('objetos', []),
         'ouro': ficha.ouro,
@@ -187,14 +220,29 @@ def _campanha_e_ficha(request, campanha_id, *, bloquear=False):
 
 
 def home(request):
-    return render(request, 'app/home.html')
+    campanha_ativa = None
+    if request.user.is_authenticated:
+        campanha_ativa = next(
+            (c for c in Campaign.objects.filter(dono=request.user, ativa=True)
+             .prefetch_related('personagens').order_by('-criada_em', '-pk')
+             if c.personagens.all()),
+            None,
+        )
+    return render(request, 'app/home.html', {
+        'cenarios': listar_cenarios(),
+        'campanha_ativa': campanha_ativa,
+    })
 
 
 def _adicionar_npcs_do_banco(campanha, cena):
     if not campanha.cenario_inicial:
         return
     npcs = cena.setdefault('npcs', [])
-    ids = {npc.get('id') for npc in npcs}
+    # Um NPC agredido vira inimigo e não pode reaparecer como pessoa na cena.
+    ids = {npc.get('id') for npc in npcs} | {
+        npc_id for npc_id, memoria in cena.get('social', {}).get('npcs', {}).items()
+        if memoria.get('hostil')
+    }
     for npc in campanha.npcs.filter(ativo=True).order_by('pk'):
         identificador = f'npc_{npc.pk}'
         if identificador in ids:
@@ -240,16 +288,15 @@ def _atualizar_progresso_cenario(campanha, ficha, estado, cena, pedido, resultad
             and alvo_id == gatilho['alvo_id']
             and pre_requisitos_ok
         ):
-            fato_objetivo = f"cenario:{objetivo['id']}"
-            if fato_objetivo not in fatos:
-                fatos.append(fato_objetivo)
-            flags['objetivo_concluido'] = True
-            recompensa = cenario['recompensa']
-            if not flags.get('recompensa_paga'):
-                ficha.ouro += recompensa['ouro']
-                flags['recompensa_paga'] = True
-                if recompensa['ouro']:
-                    resultado.fatos_para_narracao.append('A recompensa da missão foi paga.')
+            _anexar_pagamento(resultado, _pagar_recompensa(cenario, ficha, flags, cena))
+
+    if resultado.status == 'executado':
+        resultado.fatos_mundo += aplicar_consequencias(
+            cena, cenario, estado.setdefault('missoes', {}), flags,
+        )
+        segredo = revelar_segredo(cena, cenario, pedido.parametros.alvo_id)
+        if segredo:
+            resultado.fatos_mundo.append(segredo)
 
     resultado.estado_atualizado['cena'] = cena
     resultado.resumo_cenario = resumo_para_narrador(campanha.cenario_inicial, flags)
@@ -547,6 +594,7 @@ def turno_campanha(request):
     from .pipeline.narrador_ia import narrar_resultado
     from .pipeline.parser_ia import criar_proxima_cena, interpretar_acao, normalizar_cena_por_objetivo
     from .pipeline.schemas import PedidoMotor, ResultadoMotor
+    from .pipeline.servico_gemini import contexto_recente, preparar_narracao
 
     payload = _json_payload(request)
     if payload is None:
@@ -641,6 +689,12 @@ def turno_campanha(request):
         campanha.cenario_inicial,
     )
     migrou = campanha.cenario_inicial and migrar_cena_para_saidas(cena, campanha.cenario_inicial)
+    if cena_usa_saidas(cena):
+        # Campanhas salvas recebem as novidades do cenário sem perder o próprio estado.
+        cena = deepcopy(cena)
+        aplicar_cena_do_cenario(
+            cena, carregar_cenario(campanha.cenario_inicial), cena['cena_id'], estado.get('flags', {}),
+        )
     _adicionar_npcs_do_banco(campanha, cena)
     if migrou or (cena_salva is not None and cena != cena_salva):
         estado['cena'] = cena
@@ -652,8 +706,13 @@ def turno_campanha(request):
             texto = pendencia['texto']
             pedido = PedidoMotor.model_validate(pendencia['pedido'])
         else:
-            intent = interpretar_acao(texto, personagem, cena)
+            intent = interpretar_acao(
+                texto, personagem, cena, contexto_recente=contexto_recente(estado),
+            )
             pedido = montar_pedido_motor(intent, uuid.uuid4().hex)
+        if pedido.abordagem == 'pechinchar':
+            # Primeiro a resposta do NPC; a partida fica para quando houver acordo.
+            pedido.destino_cena_id = None
         destino = pedido.destino_cena_id
         if cenario and destino is None and pedido.tipo == 'mover':
             # O Parser pode ter devolvido a saída como alvo; só vale se for uma saída real.
@@ -662,12 +721,12 @@ def turno_campanha(request):
         if cenario and not rolar and destino is not None and pedido.tipo in TIPOS_DE_DESLOCAMENTO:
             # Turno de deslocamento: não há rolagem; a progressão decide tudo.
             cena = deepcopy(cena)
-            prog, fatos_narracao = _aplicar_progressao(
+            prog, pagamento = _aplicar_progressao(
                 campanha, ficha, estado, cena, cenario,
                 sinais=pedido.sinais_detectados, destino=destino,
             )
             resultado = _resultado_de_progressao(prog, personagem, cena)
-            _anexar_progressao(resultado, prog, fatos_narracao)
+            _anexar_progressao(resultado, prog, pagamento)
         else:
             resultado = despachar_para_motor(
                 pedido, personagem, cena, MotorRegras(aguardar_rolagem=not rolar),
@@ -689,10 +748,6 @@ def turno_campanha(request):
 
     historico = estado.get('historico', [])
     resultado.abertura = campanha.abertura
-    resultado.historico_narrativo = [
-        {campo: entrada[campo] for campo in ('turno', 'acao', 'alvo', 'sucesso', 'narracao')}
-        for entrada in historico if entrada['status'] == 'executado'
-    ]
     if resultado.status == 'executado':
         resultado.alvo_narrativo = resultado.alvo_narrativo or next((
             entidade['nome']
@@ -701,15 +756,26 @@ def turno_campanha(request):
             if entidade.get('id') == pedido.parametros.alvo_id and entidade.get('nome')
         ), '')
     cena_atualizada = resultado.estado_atualizado.get('cena', cena)
-    if cenario and prog is None and resultado.status == 'executado' and pedido.sinais_detectados:
-        prog, fatos_narracao = _aplicar_progressao(
+    # Um aceite condicionado ("por 1000 eu vou") não vale se o preço foi recusado.
+    acordo_recusado = pedido.abordagem == 'pechinchar' and not resultado.sucesso
+    if (
+        cenario and prog is None and resultado.status == 'executado'
+        and pedido.sinais_detectados and not acordo_recusado
+    ):
+        prog, pagamento = _aplicar_progressao(
             campanha, ficha, estado, cena_atualizada, cenario,
             sinais=pedido.sinais_detectados, destino=None,
         )
-        _anexar_progressao(resultado, prog, fatos_narracao)
+        _anexar_progressao(resultado, prog, pagamento)
     personagem_atualizado = resultado.estado_atualizado.get('personagem', personagem)
     _atualizar_progresso_cenario(
         campanha, ficha, estado, cena_atualizada, pedido, resultado,
+    )
+    _adicionar_npcs_do_banco(campanha, cena_atualizada)
+    preparar_narracao(
+        resultado, texto=texto, historico=historico, cena=cena_atualizada,
+        cenario=carregar_cenario(campanha.cenario_inicial) if campanha.cenario_inicial else None,
+        missoes=estado.get('missoes'), ouro=ficha.ouro, divida=ficha.divida,
     )
     if (
         not campanha.cenario_inicial
@@ -731,6 +797,10 @@ def turno_campanha(request):
     estado['cena'] = cena_atualizada
     estado['ultima_narracao'] = narracao
     estado.pop('pendencia', None)
+    if resultado.status == 'aguardando_esclarecimento':
+        estado['pergunta_aberta'] = {'jogador': resultado.texto_jogador, 'pergunta': resultado.efeitos[0]}
+    else:
+        estado.pop('pergunta_aberta', None)
     if resultado.status == 'executado':
         historico.append({
             'turno': cena_atualizada.get('turno', 0),
@@ -778,7 +848,7 @@ def turno_demo(request):
     from .main import personagem_simulado
     from .motor.regras_engine import MotorRegras
     from .pipeline.motor_bridge import despachar_para_motor, montar_pedido_motor
-    from .pipeline.narrador_ia import narrar_resultado
+    from .pipeline.narrador_ia import narrar_resultado, texto_para_narrador
     from .pipeline.parser_ia import criar_cena_atual, interpretar_acao
 
     texto = request.POST.get('acao', '').strip()
@@ -801,6 +871,7 @@ def turno_demo(request):
 
     pedido = montar_pedido_motor(intent, uuid.uuid4().hex)
     resultado = despachar_para_motor(pedido, personagem, cena, motor)
+    resultado.texto_jogador = texto_para_narrador(texto)
     narracao = narrar_resultado(resultado)
     rolagens = [
         rolagem['dado_escolhido']

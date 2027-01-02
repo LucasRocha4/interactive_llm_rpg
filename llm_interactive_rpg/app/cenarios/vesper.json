@@ -37,7 +37,12 @@
       "id": "agente_conclave_vesper",
       "nome": "Agente do Conclave de Ferro",
       "tipo": "npc",
-      "descricao": "Um agente aguarda notícias sobre a carroça."
+      "descricao": "Um agente aguarda notícias sobre a carroça.",
+      "personalidade": "Seco, avaliador, fala como quem preenche relatório.",
+      "quer": "Saber se o jogador sobrevive à Praga.",
+      "fala": "Frases objetivas, sem elogios.",
+      "limites": "Não aumenta o pagamento de seis peças nem ajuda na luta.",
+      "sabe": "A carroça tombou ontem. O animal foi deformado pela Praga e não sente dor."
     }
   ],
   "locais": [

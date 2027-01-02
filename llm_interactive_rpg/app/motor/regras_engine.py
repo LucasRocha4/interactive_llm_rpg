@@ -6,6 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from .social import preparar_para_combate, resolver_social, tornar_hostil
 from ..pipeline.schemas import (
     PERGUNTA_ESCLARECIMENTO_SEGURA,
     MotivoBloqueio,
@@ -27,6 +28,23 @@ class EsclarecimentoNecessario(ValueError):
 
 class RolagemNecessaria(Exception):
     """Interrompe a execução no primeiro teste antes de sortear o d20."""
+
+
+def pergunta_de_esclarecimento(pedido: PedidoMotor, cena: dict[str, Any]) -> str:
+    """Pergunta específica montada só com nomes da cena, nunca com texto do modelo."""
+    entidades = [e for grupo in ("inimigos", "npcs", "objetos") for e in cena.get(grupo, [])]
+    if pedido.duvida == "acao":
+        alvo = next((e for e in entidades if e.get("id") == pedido.parametros.alvo_id), None)
+        if alvo:
+            return f"O que você quer fazer com {alvo['nome']}: conversar, observar ou atacar?"
+    opcoes = {
+        "alvo": ("Quem ou o que é o alvo", entidades),
+        "destino": ("Para onde você quer ir", cena.get("saidas") or cena.get("locais", [])),
+    }.get(pedido.duvida or "")
+    nomes = [str(item["nome"]) for item in opcoes[1] if item.get("nome")] if opcoes else []
+    if not nomes:
+        return PERGUNTA_ESCLARECIMENTO_SEGURA
+    return f"{opcoes[0]}: {' ou '.join(filter(None, (', '.join(nomes[:-1]), nomes[-1])))}?"
 
 
 def _sincronizar(destino: Any, origem: Any) -> None:
@@ -256,6 +274,9 @@ class MotorRegras:
         objeto_improvisado: bool = False, atributo_forcado: str | None = None,
     ) -> ResultadoMotor:
         alvo = self._alvo(pedido, personagem, cena)
+        alvo_npc = any(alvo is npc for npc in cena.get("npcs", []))
+        if alvo_npc:
+            preparar_para_combate(alvo)
         defesa = self._defesa(alvo)
         protecao = alvo.get("protecao")
         if protecao is None and (alvo is personagem or alvo.get("tipo") == "macaco"):
@@ -313,6 +334,8 @@ class MotorRegras:
         rolagem = self._teste(personagem, pedido, atributo, defesa, vantagem=vantagem, desvantagem="cego" in condicoes, penalidade=-5 * ataques)
         personagem["ataques_no_turno"] = ataques + 1
         self._remover_condicao(personagem, "vantagem_ataque")
+        if alvo_npc:
+            tornar_hostil(cena, alvo)
         sucesso = self._sucesso(rolagem)
         bruto = aplicado = final = 0
         alteracoes = []
@@ -514,6 +537,10 @@ class MotorRegras:
                 raise EsclarecimentoNecessario("O objetivo da cena ainda nao foi concluido.")
             cena["abertura_transicao"] = True
             return ResultadoMotor(status="executado", sucesso=True, efeitos=["Abertura para transicao registrada."])
+        if pedido.tipo == "falar" and pedido.abordagem not in (None, "conversar"):
+            npc = next((n for n in cena.get("npcs", []) if n.get("id") == pedido.parametros.alvo_id), None)
+            if npc is not None:
+                return resolver_social(self, pedido, personagem, cena, npc)
         if pedido.teste.atributo_id:
             if not pedido.teste.dificuldade:
                 raise EsclarecimentoNecessario("Dificuldade qualitativa nao informada.")
@@ -708,6 +735,7 @@ class MotorRegras:
                 codigo = "ESCLARECIMENTO_NECESSARIO" if resultado.status == "aguardando_esclarecimento" else self._codigo_bloqueio(detalhe)
                 resultado.motivo_bloqueio = MotivoBloqueio(codigo=codigo, detalhe=detalhe)
         resultado.acao_executada = self._acao_do_pedido(pedido)
+        resultado.abordagem = pedido.abordagem
         if self._rolagens_da_execucao and not resultado.rolagens:
             resultado.rolagens = [
                 rolagem.model_dump(mode="json") for rolagem in self._rolagens_da_execucao
@@ -779,14 +807,14 @@ class MotorRegras:
         if pedido.perguntas_pendentes:
             resultado = ResultadoMotor(
                 status="aguardando_esclarecimento",
-                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+                efeitos=[pergunta_de_esclarecimento(pedido, cena_original)],
             )
             return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
         if pedido.tipo == "outro":
             resultado = ResultadoMotor(
                 status="aguardando_esclarecimento",
                 sucesso=False,
-                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+                efeitos=[pergunta_de_esclarecimento(pedido, cena_original)],
             )
             return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
         if (
