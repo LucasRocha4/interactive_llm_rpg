@@ -47,6 +47,11 @@ class CharacterForm(forms.Form):
         label='Kit inicial', required=False, widget=forms.Select,
         help_text='Escolha um kit da coluna do ofício. Ofícios com itens fixos não precisam de kit.',
     )
+    arma_favorita_id = forms.ChoiceField(
+        label='Arma favorita', required=False,
+        choices=[('', 'Escolha uma arma do kit inicial')],
+        help_text='Ataques sem arma indicada usam esta arma. Se ela não estiver equipada, outra arma equipada será usada.',
+    )
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
@@ -63,18 +68,36 @@ class CharacterForm(forms.Form):
             oficio['id']: {
                 'coluna': oficio['equipamento_inicial'].get('coluna'),
                 'fixo': 'itens' in oficio['equipamento_inicial'],
+                'armas': list(dict.fromkeys(
+                    item['equipamento_id']
+                    for item in oficio['equipamento_inicial'].get('itens', [])
+                    if registros_por_id('equipamentos').get(item['equipamento_id'], {}).get('categoria') == 'arma'
+                )),
             }
             for oficio in carregar_catalogo('oficios')
         })
         kits = carregar_catalogo('kits')
+        catalogo_itens = registros_por_id('equipamentos')
         self.fields['kit'].widget.choices = [('', 'Selecione um kit')] + [
             (kit['id'], f"{kit['coluna'].capitalize()} — {kit['texto_original']}")
             for kit in kits
         ]
         self.fields['kit'].widget.attrs.update({
             'data-kit-colunas': json.dumps({kit['id']: kit['coluna'] for kit in kits}),
+            'data-kit-armas': json.dumps({
+                kit['id']: list(dict.fromkeys(
+                    item['equipamento_id'] for item in kit['itens']
+                    if catalogo_itens.get(item['equipamento_id'], {}).get('categoria') == 'arma'
+                ))
+                for kit in kits
+            }),
             'disabled': True,
         })
+        self.fields['arma_favorita_id'].choices += [
+            (item['id'], item['nome'])
+            for item in carregar_catalogo('equipamentos')
+            if item['categoria'] == 'arma'
+        ]
 
     def clean(self):
         dados = super().clean()
@@ -90,12 +113,24 @@ class CharacterForm(forms.Form):
             kit = registros_por_id('kits').get(dados.get('kit'))
             if not kit or kit['coluna'] != oficio['equipamento_inicial']['coluna']:
                 self.add_error('kit', 'Escolha um kit da coluna correspondente ao ofício.')
+        if oficio and 'kit' not in self.errors:
+            equipamentos, _ = self._itens_iniciais_para(
+                dados.get('oficio_id'), dados.get('kit'),
+            )
+            armas = {
+                item_id for item_id in equipamentos
+                if registros_por_id('equipamentos')[item_id]['categoria'] == 'arma'
+            }
+            favorita = dados.get('arma_favorita_id')
+            if favorita and favorita not in armas:
+                self.add_error('arma_favorita_id', 'Escolha uma arma que faça parte do kit inicial.')
         return dados
 
-    def itens_iniciais(self):
-        oficio = registros_por_id('oficios')[self.cleaned_data['oficio_id']]
+    @staticmethod
+    def _itens_iniciais_para(oficio_id, kit_id):
+        oficio = registros_por_id('oficios')[oficio_id]
         inicial = oficio['equipamento_inicial']
-        itens = inicial['itens'] if 'itens' in inicial else registros_por_id('kits')[self.cleaned_data['kit']]['itens']
+        itens = inicial['itens'] if 'itens' in inicial else registros_por_id('kits')[kit_id]['itens']
         catalogo = registros_por_id('equipamentos')
         equipamentos = []
         inventario = {}
@@ -109,6 +144,11 @@ class CharacterForm(forms.Form):
             else:
                 inventario[item_id] = inventario.get(item_id, 0) + quantidade
         return equipamentos, inventario
+
+    def itens_iniciais(self):
+        return self._itens_iniciais_para(
+            self.cleaned_data['oficio_id'], self.cleaned_data['kit'],
+        )
 
 
 class NomePersonagemForm(forms.Form):

@@ -5,11 +5,21 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from ..motor.progressao import aplicar_cena_do_cenario
+from ..motor.progressao import aplicar_cena_do_cenario, sem_campos_narrativos
 from ..pipeline.parser_ia import metadados_cena
 
 
 CENARIOS_ROOT = Path(__file__).resolve().parent
+# Resumo de "Ambientação - O Mundo de Tetragon", comum a todos os cenários.
+LORE_MUNDO = (
+    "O mundo é Tetragon, um platô quadrado cercado por abismos onde os oceanos viram névoa. "
+    "A Espinha de Obsidiana, uma cordilheira negra, separa dois reinos. Auria, a noroeste, tem campos "
+    "dourados e cidades de mármore; é governada pela Ordem da Vigília, que preza lei, agricultura e magia de cura. "
+    "Vesper, a sudeste, tem pântanos e cânions vermelhos; é governada pelo Conclave de Ferro, pragmático, "
+    "de mineração e alquimia. A Fenda do Meio é a única passagem segura entre eles, neutra e cheia de mercadores. "
+    "A Praga, ou Mancha Cinzenta, brota do solo: a terra vira cinza, a água fica oleosa, animais se deformam "
+    "e não sentem dor. Cura só a retarda; fogo químico e sal negro só a contêm. Ninguém sabe a origem dela."
+)
 
 
 def carregar_cenario(cenario_id: str) -> dict[str, Any]:
@@ -52,7 +62,7 @@ def criar_cena_campanha(personagem: dict[str, Any], cenario_id: str = "") -> dic
         **metadados_cena(),
         "cenario_id": cenario["id"],
         "inimigos": deepcopy(cenario["inimigos"]),
-        "npcs": deepcopy(cenario["npcs"]),
+        "npcs": [sem_campos_narrativos(npc) for npc in cenario["npcs"]],
         "locais": deepcopy(cenario["locais"]),
         "objetos": deepcopy(cenario["objetos"]),
         "local_atual": cenario["local_atual"],
@@ -94,4 +104,4 @@ def resumo_para_narrador(cenario_id: str, flags: dict[str, Any]) -> str:
     ]
     if segredos:
         resumo += "\nSegredo revelado: " + " ".join(segredos)
-    return resumo
+    return f"{resumo}\n{LORE_MUNDO}"

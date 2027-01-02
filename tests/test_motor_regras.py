@@ -8,13 +8,14 @@ from unittest.mock import patch
 from llm_interactive_rpg.app.cenarios import criar_cena_campanha
 from llm_interactive_rpg.app.main import executar_turno
 from llm_interactive_rpg.app.motor.regras_engine import MotorRegras
+from llm_interactive_rpg.app.motor.social import resolver_social
 from llm_interactive_rpg.app.pipeline.motor_bridge import montar_pedido_motor
 from llm_interactive_rpg.app.pipeline.parser_ia import (
     interpretar_acao,
     normalizar_cena_por_objetivo,
 )
 from llm_interactive_rpg.app.pipeline.schemas import (
-    AlvoJogador, IntentJogador, ParametrosMotor, PedidoMotor, TesteMotor,
+    AlvoJogador, IntentJogador, ParametrosMotor, PedidoMotor, ResultadoRolagem, TesteMotor,
 )
 
 
@@ -36,6 +37,7 @@ def personagem():
         "coracoes": {"atual": 6, "maximo": 6},
         "infeccao": {"atual": 0, "maximo": 5},
         "equipamentos": ["machado_de_pedra", "estilingue", "lanca_de_graveto"],
+        "arma_favorita_id": "machado_de_pedra",
         "inventario": {"pedra": 3, "banana_curativa": 2, "banana_mistica": 8, "sucata": 2},
         "condicoes": [], "turnos_caido": 0, "tecnicas_disponiveis": [],
     }
@@ -91,16 +93,181 @@ class TestMotorRegras(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.motor.calcular_dano(-1, 0)
 
+    def test_rolagem_tem_campos_opcionais_de_mancada(self):
+        resultado = ResultadoRolagem(executada=True)
+
+        self.assertIsNone(resultado.mancada_d100)
+        self.assertIsNone(resultado.punicao_mancada)
+
+    def test_mancada_do_jogador_registra_punicao_e_altera_estado(self):
+        self.motor.rng = DadosFixos(1, 1)
+
+        resultado = self.motor.executar(
+            pedido("atacar", alvo="rato", equipamento="machado_de_pedra"),
+            self.personagem,
+            self.cena,
+        )
+
+        self.assertFalse(resultado.sucesso)
+        self.assertTrue(resultado.rolagem.mancada)
+        self.assertEqual(resultado.rolagem.mancada_d100, 1)
+        self.assertEqual(
+            resultado.rolagem.punicao_mancada,
+            "Perde 3 corações e fica Caído.",
+        )
+        self.assertEqual(self.personagem["coracoes"]["atual"], 3)
+        self.assertIn("caido", self.personagem["condicoes"])
+        self.assertIn("Perdeu 3 corações.", resultado.efeitos)
+
+    def test_sucesso_e_critico_nao_rolam_mancada_d100(self):
+        for dado in (10, 20):
+            with self.subTest(dado=dado):
+                self.motor.rng = DadosFixos(dado)
+
+                resultado = self.motor.executar(
+                    pedido("atacar", alvo="rato", equipamento="machado_de_pedra"),
+                    self.personagem,
+                    self.cena,
+                )
+
+                self.assertTrue(resultado.sucesso)
+                self.assertIsNone(resultado.rolagem.mancada_d100)
+                self.assertIsNone(resultado.rolagem.punicao_mancada)
+
+    def test_mancada_na_reacao_inimiga_nao_roda_d100(self):
+        self.cena["inimigos"][0]["ataque"] = {"atributo_id": "pulo", "dano": 2}
+        self.motor.rng = DadosFixos(20, 1)
+
+        resultado = self.motor.executar(
+            pedido("atacar", alvo="rato", equipamento="machado_de_pedra"),
+            self.personagem,
+            self.cena,
+        )
+
+        self.assertTrue(resultado.sucesso)
+        self.assertTrue(resultado.reacoes_inimigos[0].rolagem.mancada)
+        self.assertIsNone(resultado.reacoes_inimigos[0].rolagem.mancada_d100)
+        self.assertIsNone(resultado.reacoes_inimigos[0].rolagem.punicao_mancada)
+
+    def test_mancada_d100_aplica_extremos_e_preserva_centro(self):
+        casos = [
+            (1, 1, 6, 3, "caido"),
+            (50, 49, 52, 0, None),
+            (100, 95, 100, 3, "caido"),
+        ]
+
+        for dado, inicio, fim, dano_esperado, condicao_esperada in casos:
+            with self.subTest(dado=dado):
+                personagem_teste = personagem()
+                resultado, tabela, efeitos = self.motor.rolar_mancada(
+                    personagem_teste, DadosFixos(dado),
+                )
+
+                self.assertEqual(resultado, dado)
+                self.assertEqual((tabela["faixa_inicio"], tabela["faixa_fim"]), (inicio, fim))
+                self.assertEqual(personagem_teste["coracoes"]["atual"], 6 - dano_esperado)
+                if condicao_esperada:
+                    self.assertIn(condicao_esperada, personagem_teste["condicoes"])
+                    self.assertEqual(efeitos, [
+                        f"Perdeu {dano_esperado} corações.",
+                        f"Condição aplicada: {condicao_esperada}.",
+                    ])
+                else:
+                    self.assertEqual(personagem_teste["condicoes"], [])
+                    self.assertEqual(efeitos, [])
+                self.assertEqual(tabela["dano"], dano_esperado)
+
+    def test_desvantagem_proxima_mancada_afeta_um_teste_e_e_consumida(self):
+        self.personagem["desvantagem_proximo_teste"] = True
+        self.motor.rng = DadosFixos(16, 5, 12)
+
+        primeiro = self.motor._teste(self.personagem, pedido("investigar"), "manha", 8)
+
+        self.assertEqual(primeiro.dados_rolados, [16, 5])
+        self.assertEqual(primeiro.dado_escolhido, 5)
+        self.assertFalse(self.personagem.get("desvantagem_proximo_teste", False))
+
+        segundo = self.motor._teste(self.personagem, pedido("investigar"), "manha", 8)
+
+        self.assertEqual(segundo.dados_rolados, [12])
+        self.assertEqual(segundo.dado_escolhido, 12)
+
+    def test_desvantagem_proxima_mancada_afeta_rolagem_de_levantar(self):
+        self.personagem["condicoes"].append("caido")
+        self.personagem["coracoes"]["atual"] = 0
+        self.personagem["desvantagem_proximo_teste"] = True
+        self.motor.rng = DadosFixos(18, 4, 12)
+
+        resultado = self.motor.verificar_e_processar_condicoes(
+            self.personagem, pedido(acao="levantar"),
+        )
+
+        self.assertEqual(resultado.rolagem.dados_rolados, [18, 4])
+        self.assertFalse(self.personagem.get("desvantagem_proximo_teste", False))
+        proximo = self.motor._teste(self.personagem, pedido("investigar"), "manha", 8)
+        self.assertEqual(proximo.dados_rolados, [12])
+
+    def test_desvantagem_proxima_mancada_afeta_rolagens_sociais(self):
+        npc = {
+            "id": "npc", "nome": "NPC",
+            "resistencia": {"persuadir": "media"},
+            "negociacao": {"base": 8, "teto": 12},
+        }
+
+        for abordagem in ("persuadir", "pechinchar"):
+            with self.subTest(abordagem=abordagem):
+                personagem_teste = personagem()
+                personagem_teste["desvantagem_proximo_teste"] = True
+                motor = MotorRegras(DadosFixos(18, 4, 12))
+                cena_teste = {"social": {}}
+                pedido_social = pedido("falar").model_copy(update={
+                    "abordagem": abordagem,
+                    "valor_pedido": 10 if abordagem == "pechinchar" else None,
+                })
+
+                resultado = resolver_social(
+                    motor, pedido_social, personagem_teste, cena_teste, npc,
+                )
+
+                self.assertEqual(resultado.rolagem.dados_rolados, [18, 4])
+                self.assertFalse(personagem_teste.get("desvantagem_proximo_teste", False))
+                proximo = motor._teste(personagem_teste, pedido("investigar"), "manha", 8)
+                self.assertEqual(proximo.dados_rolados, [12])
+
     def test_ataque_critico_e_municao(self):
         self.motor.rng = DadosFixos(20)
         resultado = self.motor.executar(pedido("atacar", alvo="rato", equipamento="estilingue"), self.personagem, self.cena)
         self.assertTrue(resultado.sucesso)
+        self.assertEqual(resultado.arma_usada, "Estilingue")
         self.assertEqual((resultado.dano_bruto, resultado.protecao_aplicada, resultado.dano_final), (4, 1, 3))
         self.assertEqual(self.cena["inimigos"][0]["coracoes"]["atual"], 17)
         self.assertEqual(self.personagem["inventario"]["pedra"], 2)
 
+    def test_ataque_sem_arma_usa_favorita_e_fallback_equipped(self):
+        self.motor.rng = DadosFixos(20)
+        resultado = self.motor.executar(
+            pedido("atacar", alvo="rato"), self.personagem, self.cena,
+        )
+        self.assertEqual(resultado.arma_usada, "Machado de pedra")
+        self.assertEqual(resultado.dano_bruto, 8)
+
+        self.personagem["arma_favorita_id"] = "picareta"
+        self.motor.rng = DadosFixos(20)
+        resultado = self.motor.executar(
+            pedido("atacar", alvo="rato"), self.personagem, self.cena,
+        )
+        self.assertEqual(resultado.arma_usada, "Machado de pedra")
+
+    def test_ataque_sem_arma_e_sem_arma_equipada_pede_esclarecimento(self):
+        self.personagem["equipamentos"] = ["armadura_de_sucata"]
+        self.personagem["arma_favorita_id"] = ""
+        resultado = self.motor.executar(
+            pedido("atacar", alvo="rato"), self.personagem, self.cena,
+        )
+        self.assertEqual(resultado.status, "aguardando_esclarecimento")
+
     def test_erro_ataque_gasta_pedra_e_mancada_nao_causa_dano(self):
-        self.motor.rng = DadosFixos(1)
+        self.motor.rng = DadosFixos(1, 50)
         resultado = self.motor.executar(pedido("atacar", alvo="rato", equipamento="estilingue"), self.personagem, self.cena)
         self.assertFalse(resultado.sucesso)
         self.assertTrue(resultado.rolagem.mancada)
@@ -148,7 +315,7 @@ class TestMotorRegras(unittest.TestCase):
 
     def test_inimigo_reage_apos_ataque_do_jogador_errado(self):
         self.cena["inimigos"][0]["ataque"] = {"atributo_id": "pulo", "dano": 2}
-        self.motor.rng = DadosFixos(1, 20)
+        self.motor.rng = DadosFixos(1, 50, 20)
 
         resultado = self.motor.executar(
             pedido("atacar", alvo="rato", equipamento="machado_de_pedra"),
@@ -176,6 +343,27 @@ class TestMotorRegras(unittest.TestCase):
         self.assertEqual(self.cena["inimigos"][0]["coracoes"]["atual"], 0)
         self.assertEqual(resultado.reacoes_inimigos, [])
         self.assertEqual(len(resultado.rolagens), 1)
+
+    def test_npc_com_zero_coracoes_morre_em_vez_de_ficar_caido(self):
+        npc = {
+            "id": "guia", "tipo": "npc", "nome": "Guia", "defesa": 10,
+            "protecao": 0, "coracoes": {"atual": 1, "maximo": 6},
+            "condicoes": [],
+        }
+        self.cena["npcs"] = [npc]
+        self.motor.rng = DadosFixos(20)
+
+        resultado = self.motor.executar(
+            pedido("atacar", alvo="guia", equipamento="machado_de_pedra"),
+            self.personagem,
+            self.cena,
+        )
+
+        inimigo_morto = next(i for i in self.cena["inimigos"] if i["id"] == "guia")
+        self.assertEqual(inimigo_morto["coracoes"]["atual"], 0)
+        self.assertIn("morto", inimigo_morto["condicoes"])
+        self.assertNotIn("caido", inimigo_morto["condicoes"])
+        self.assertEqual(resultado.arma_usada, "Machado de pedra")
 
     def test_inimigos_reagem_em_ordem_e_param_quando_personagem_cai(self):
         primeiro = self.cena["inimigos"][0]
@@ -221,7 +409,7 @@ class TestMotorRegras(unittest.TestCase):
 
     def test_tres_falhas_morte_permanente(self):
         self.motor.aplicar_dano(self.personagem, 6)
-        self.motor.rng = DadosFixos(1, 1, 1)
+        self.motor.rng = DadosFixos(1, 50, 1, 50, 1, 50)
         for _ in range(3):
             self.assertFalse(self.motor.executar(pedido(acao="levantar"), self.personagem, self.cena).sucesso)
         self.assertIn("morto", self.personagem["condicoes"])
@@ -467,7 +655,7 @@ class TestMotorRegras(unittest.TestCase):
         self.assertEqual(self.motor.rng.getstate(), estado_rng)
 
     def test_infeccao_preexistente_e_mancada_narrativa(self):
-        self.motor.rng = DadosFixos(1)
+        self.motor.rng = DadosFixos(1, 50)
         resultado = self.motor.executar(pedido(atributo="manha", dificuldade="facil"), self.personagem, self.cena)
         self.assertFalse(resultado.sucesso)
         self.assertTrue(any("Mancada" in efeito for efeito in resultado.efeitos))
@@ -514,9 +702,13 @@ class TestMotorRegras(unittest.TestCase):
         armadilha = "catador_n3_armadilha_improvisada"
         self.personagem["tecnicas_disponiveis"] = [sujeira, armadilha]
         self.motor.rng = DadosFixos(1, 1)
-        self.assertTrue(self.motor.executar(pedido("usar_tecnica", tecnica=sujeira, alvo="rato"), self.personagem, self.cena).sucesso)
+        resultado_sujeira = self.motor.executar(pedido("usar_tecnica", tecnica=sujeira, alvo="rato"), self.personagem, self.cena)
+        self.assertTrue(resultado_sujeira.sucesso)
+        self.assertIsNone(resultado_sujeira.rolagem.mancada_d100)
         self.assertIn("cego", self.cena["inimigos"][0]["condicoes"])
-        self.assertTrue(self.motor.executar(pedido("usar_tecnica", tecnica=armadilha, alvo="rato"), self.personagem, self.cena).sucesso)
+        resultado_armadilha = self.motor.executar(pedido("usar_tecnica", tecnica=armadilha, alvo="rato"), self.personagem, self.cena)
+        self.assertTrue(resultado_armadilha.sucesso)
+        self.assertIsNone(resultado_armadilha.rolagem.mancada_d100)
         self.assertIn("derrubado", self.cena["inimigos"][0]["condicoes"])
         self.assertEqual(self.personagem["inventario"]["sucata"], 1)
         self.assertNotIn("caido", self.cena["inimigos"][0]["condicoes"])
@@ -542,7 +734,7 @@ class TestMotorRegras(unittest.TestCase):
         self.personagem["tecnicas_disponiveis"] = [banana, cha, mistica]
         self.personagem["coracoes"]["atual"] = 1
         self.personagem["infeccao"]["atual"] = 2
-        self.motor.rng = DadosFixos(1)
+        self.motor.rng = DadosFixos(1, 50)
         self.motor.executar(pedido("usar_tecnica", tecnica=banana), self.personagem, self.cena)
         resultado = self.motor.executar(pedido("usar_tecnica", tecnica=cha), self.personagem, self.cena)
         self.assertFalse(resultado.sucesso)

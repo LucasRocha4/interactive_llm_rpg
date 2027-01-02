@@ -3,6 +3,7 @@
 {% block title %}Nova ficha{% endblock %}
 {% block extra_scripts %}<script src="{% static 'app/js/kit_inicial.js' %}" defer></script>{% endblock %}
 {% block content %}
+<p class="eyebrow">Nova crônica</p>
 <h2 id="titulo-ficha">Nova ficha</h2>
 <form method="post" aria-labelledby="titulo-ficha">
     {% csrf_token %}

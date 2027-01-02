@@ -1,26 +1,24 @@
-{% load static %}
+{% load static vite %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#17090d">
-  <title>Partida de demonstração - O Último Lançamento</title>
+  <title>Partida de demonstração - Tetragon</title>
   <link rel="stylesheet" href="{% static 'app/css/paleta_1.css' %}">
   <link rel="stylesheet" href="{% static 'app/css/conf.css' %}">
   <link rel="stylesheet" href="{% static 'app/css/dado.css' %}">
   <link rel="stylesheet" href="{% static 'app/css/jogo.css' %}">
+  <link rel="stylesheet" href="{% static_v 'app/css/navbar.css' %}">
 </head>
 <body>
   <div class="ambiente" aria-hidden="true"></div>
   <div class="efeitos-destino" id="efeitosDestino" aria-hidden="true"></div>
-  <header class="topo">
-    <a class="marca" href="{% url 'home' %}"><span class="marca-simbolo" aria-hidden="true">✦</span> O Último <b>Lançamento</b></a>
-    <nav class="navegacao"><a class="link-entrar" href="{% url 'hub' %}">Voltar ao hub</a></nav>
-  </header>
+  {% include 'app/_navbar.html' %}
   <main class="jogo">
     <h1>Partida de demonstração</h1>
-    <p>Jogue com Bongo Chulé em uma cena de demonstração. O progresso fica nesta sessão e não altera campanhas.</p>
+    <p>Jogue com Bongo Chulé numa cena de demonstração de Tetragon. O progresso fica nesta sessão e não altera campanhas.</p>
     <form id="formAcao" action="{% url 'turno_demo' %}" method="post">
       {% csrf_token %}
       <label for="acao">O que você quer fazer?</label>

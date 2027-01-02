@@ -55,6 +55,7 @@ class Character(models.Model):
 
     # ids de equipamentos em uso: ["machado_de_pedra"]
     equipamentos = models.JSONField(default=list, blank=True)
+    arma_favorita_id = models.CharField(max_length=60, blank=True)
     # {equipamento_id: quantidade}: {"pedra": 6, "banana_curativa": 3}
     inventario = models.JSONField(default=dict, blank=True)
     condicoes = models.JSONField(default=list, blank=True)
@@ -147,6 +148,11 @@ class Character(models.Model):
             if invalidos:
                 erros["equipamentos"] = f"IDs de equipamento inválidos: {', '.join(sorted(map(str, invalidos)))}."
 
+        if self.arma_favorita_id:
+            arma = registros_por_id("equipamentos").get(self.arma_favorita_id)
+            if arma is None or arma["categoria"] != "arma":
+                erros["arma_favorita_id"] = "Escolha um ID de arma presente em equipamentos.json."
+
         if not isinstance(self.inventario, dict):
             erros["inventario"] = "Informe um mapa de ID de item para quantidade."
         else:
@@ -219,6 +225,7 @@ class Character(models.Model):
                 "infeccao": dict(self.infeccao),
                 "defesa": self.defesa,
                 "equipamentos": list(self.equipamentos),
+                "arma_favorita_id": self.arma_favorita_id,
                 "inventario": dict(self.inventario),
                 "condicoes": list(self.condicoes),
                 "tecnicas_disponiveis": list(self.tecnicas_disponiveis),
@@ -233,7 +240,7 @@ class Character(models.Model):
         campos_dinamicos = {
             "turnos_caido", "usos_tecnicas", "ataques_no_turno", "recargas",
             "vantagem_alvo", "protecao_temporaria", "perder_proximo_turno",
-            "montado_em", "duracoes", "protecao_temporaria",
+            "montado_em", "duracoes", "protecao_temporaria", "desvantagem_proximo_teste",
         }
         self.estado = {campo: estado[campo] for campo in campos_dinamicos if campo in estado}
 

@@ -114,6 +114,9 @@ def montar_pedido_motor(intent: IntentJogador, requisicao_id: str) -> PedidoMoto
         ),
         sinais_detectados=list(intent.sinais_detectados),
         destino_cena_id=intent.destino_cena_id,
+        abordagem=intent.abordagem,
+        valor_pedido=intent.valor_pedido,
+        duvida=intent.duvida,
     )
     LOGGER.info(
         "[STEP 4 - ADAPTER] Payload PedidoMotor montado e pronto para despacho: %s",

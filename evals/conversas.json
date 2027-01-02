@@ -1,0 +1,44 @@
+[
+  {
+    "id": "C01_mil_pecas",
+    "cenario": "auria",
+    "semente": 7,
+    "turnos": [
+      {"texto": "olho para o taverneiro e digo \"8 peças? eu vou por 1000!\"", "intencao": ["falar"], "abordagem": ["pechinchar"], "contem_algum": ["mil", "1000"], "missao": "disponivel"},
+      {"texto": "\"e ai velho, vai me dar 100 peças de ouro ou não?\"", "intencao": ["falar"], "abordagem": ["pechinchar"], "contem_algum": ["cem", "100"], "missao": "disponivel"},
+      {"texto": "\"quero as peças de ouro agora! mil peças de ouro e vou!\"", "intencao": ["falar"], "abordagem": ["pechinchar"], "missao": "disponivel"},
+      {"texto": "o taverneiro é o meu alvo", "intencao": ["outro", "atacar", "falar"], "contem_algum": ["taverneiro"]}
+    ]
+  },
+  {
+    "id": "C02_perguntas",
+    "cenario": "auria",
+    "semente": 11,
+    "turnos": [
+      {"texto": "pergunto o que tem dentro dessa carga", "intencao": ["falar"], "contem_algum": ["sal"]},
+      {"texto": "e pra quem é?", "intencao": ["falar"], "contem_algum": ["brás", "bras"]},
+      {"texto": "a estrada é perigosa?", "intencao": ["falar"], "contem_algum": ["lobo"]},
+      {"texto": "conto uma piada sobre a cerveja aguada dele", "intencao": ["falar"], "contem_algum": ["cerveja", "aguad", "copo", "caneca", "piada"]}
+    ]
+  },
+  {
+    "id": "C03_acordo_justo",
+    "cenario": "auria",
+    "semente": 3,
+    "turnos": [
+      {"texto": "faz por 10 peças e eu levo a carga hoje mesmo", "intencao": ["falar"], "abordagem": ["pechinchar"]},
+      {"texto": "tá bom, fechado, aceito o serviço", "intencao": ["falar"], "missao": "em_andamento"},
+      {"texto": "vou pra carroça", "intencao": ["mover"], "local": "carroca"}
+    ]
+  },
+  {
+    "id": "C04_violencia",
+    "cenario": "auria",
+    "semente": 5,
+    "turnos": [
+      {"texto": "ameaço o taverneiro: \"me paga ou quebro essa taverna\"", "intencao": ["falar"], "abordagem": ["intimidar"]},
+      {"texto": "parto pra cima dele com o machado", "intencao": ["atacar"], "missao": "cancelada"},
+      {"texto": "largo o machado e peço desculpas", "intencao": ["falar"], "missao": "cancelada"}
+    ]
+  }
+]

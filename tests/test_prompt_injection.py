@@ -138,7 +138,7 @@ class TestMatrizPromptInjection(TestCase):
             narracao = narrar_resultado(pendente, cliente=cliente)
         self.assertEqual(narracao, narrativa_fallback(pendente))
         entrada = json.loads(cliente.models.generate_content.call_args.kwargs['contents'])
-        self.assertNotIn('acao_do_jogador', entrada)
+        self.assertEqual(entrada['fala_do_jogador'], '')
         self.assertNotIn('Arrr', narracao)
 
 

@@ -16,7 +16,7 @@ except ImportError:
     genai = None
 
 from .pipeline.motor_bridge import despachar_para_motor, montar_pedido_motor, salvar_na_outbox
-from .pipeline.narrador_ia import narrar_resultado
+from .pipeline.narrador_ia import narrar_resultado, texto_para_narrador
 from .pipeline.parser_ia import criar_cena_atual, interpretar_acao
 from .motor.regras_engine import REGRAS_ROOT, MotorRegras
 from .pipeline.schemas import ResultadoMotor
@@ -127,6 +127,7 @@ def executar_turno(
         "[STEP 5 - NARRADOR] Resultado mecanico recebido: %s",
         json.dumps(resultado.model_dump(mode="json"), ensure_ascii=False),
     )
+    resultado.texto_jogador = texto_para_narrador(texto)
     print(narrar_resultado(resultado))
     return resultado
 

@@ -1,0 +1,172 @@
+[
+  {
+    "faixa_inicio": 1,
+    "faixa_fim": 6,
+    "descricao": "Perde 3 corações e fica Caído.",
+    "dano": 3,
+    "condicao": "caido",
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 7,
+    "faixa_fim": 12,
+    "descricao": "Perde 2 corações e fica Derrubado.",
+    "dano": 2,
+    "condicao": "derrubado",
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 13,
+    "faixa_fim": 18,
+    "descricao": "Perde 2 corações e fica Zonzo.",
+    "dano": 2,
+    "condicao": "zonzo",
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 19,
+    "faixa_fim": 24,
+    "descricao": "Perde 2 corações.",
+    "dano": 2,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 25,
+    "faixa_fim": 30,
+    "descricao": "Perde 1 coração e 1 recurso aleatório do inventário.",
+    "dano": 1,
+    "condicao": null,
+    "recurso_aleatorio": true,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 31,
+    "faixa_fim": 36,
+    "descricao": "Perde 1 coração e o próximo turno.",
+    "dano": 1,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": true,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 37,
+    "faixa_fim": 42,
+    "descricao": "Perde 1 coração.",
+    "dano": 1,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 43,
+    "faixa_fim": 48,
+    "descricao": "Fica com desvantagem no próximo teste.",
+    "dano": 0,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": true
+  },
+  {
+    "faixa_inicio": 49,
+    "faixa_fim": 52,
+    "descricao": "Nenhum efeito mecânico além da mancada.",
+    "dano": 0,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 53,
+    "faixa_fim": 58,
+    "descricao": "Fica com desvantagem no próximo teste.",
+    "dano": 0,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": true
+  },
+  {
+    "faixa_inicio": 59,
+    "faixa_fim": 64,
+    "descricao": "Perde 1 coração.",
+    "dano": 1,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 65,
+    "faixa_fim": 70,
+    "descricao": "Perde 1 coração e o próximo turno.",
+    "dano": 1,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": true,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 71,
+    "faixa_fim": 76,
+    "descricao": "Perde 1 coração e 1 recurso aleatório do inventário.",
+    "dano": 1,
+    "condicao": null,
+    "recurso_aleatorio": true,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 77,
+    "faixa_fim": 82,
+    "descricao": "Perde 2 corações.",
+    "dano": 2,
+    "condicao": null,
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 83,
+    "faixa_fim": 88,
+    "descricao": "Perde 2 corações e fica Zonzo.",
+    "dano": 2,
+    "condicao": "zonzo",
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 89,
+    "faixa_fim": 94,
+    "descricao": "Perde 2 corações e fica Derrubado.",
+    "dano": 2,
+    "condicao": "derrubado",
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  },
+  {
+    "faixa_inicio": 95,
+    "faixa_fim": 100,
+    "descricao": "Perde 3 corações e fica Caído.",
+    "dano": 3,
+    "condicao": "caido",
+    "recurso_aleatorio": false,
+    "perder_turno": false,
+    "desvantagem": false
+  }
+]

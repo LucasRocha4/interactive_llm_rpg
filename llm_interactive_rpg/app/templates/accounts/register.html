@@ -1,6 +1,5 @@
 {% extends 'accounts/base.html' %}
 {% load static %}
-{% block body_class %}auth-com-video{% endblock %}
 {% block background_media %}
 <video class="video-fundo" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" poster="{% static 'app/images/auth-background.png' %}">
     <source src="{% static 'app/videos/9FFpe.mp4' %}" type="video/mp4">
@@ -8,6 +7,7 @@
 {% endblock %}
 {% block title %}Cadastro{% endblock %}
 {% block content %}
+<p class="eyebrow">Tetragon</p>
 <h2 id="titulo-cadastro">Cadastro</h2>
 <form method="post" aria-labelledby="titulo-cadastro">
     {% csrf_token %}

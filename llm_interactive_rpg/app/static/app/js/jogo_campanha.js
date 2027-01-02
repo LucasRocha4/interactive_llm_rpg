@@ -6,7 +6,7 @@
  * Envia a ação ou confirma o teste indicado pelo servidor usando "rolagem_id".
  * Espera (tudo opcional):
  *   { "narracao": "", "ultimas_acoes": [], "local_atual": "", "ambiente": "floresta|pantano|caverna|ruinas",
- *     "personagem": { "nome": "", "coracoes": {"atual": 6, "maximo": 6}, "infeccao": {"atual": 0, "maximo": 5},
+ *     "personagem": { "nome": "", "defesa": 13, "coracoes": {"atual": 6, "maximo": 6}, "infeccao": {"atual": 0, "maximo": 5},
  *                     "equipamento": "", "condicao": "", "tecnica": "", "pelagem_id": "", "oficio_id": "",
  *                     "defeito_id": "", "atributos": {"garra": 3, "manha": 1, "pulo": 3, "acaso": 1},
  *                     "inventario": {"pedra": 3} },
@@ -18,30 +18,23 @@
  *                    (o tema pode ser vazio) e a resposta tem o mesmo formato acima.
  *   Botão de IA   -> usa a mesma rota de início para gerar e salvar a abertura uma única vez.
  */
-let THREE;
-let RoomEnvironment;
 const { urlAcao, urlIniciar, campanhaId } = document.body.dataset;
 const $ = (id) => document.getElementById(id);
 
 const el = {
     form: $('formAcao'), input: $('inputAcao'), aviso: $('aviso'), btnEnviar: $('btnEnviar'),
-    dado: $('dado'), dadoFallback: $('dadoFallback'), resultadoDado: $('resultadoDado'), feedback: $('feedbackEnvio'),
-    modalRolagem: $('modalRolagem'), instrucaoRolar: $('instrucaoRolar'), avisoRolagem: $('avisoRolagem'),
-    particulasCena: $('particulasCena'), explosaoCritica: $('explosaoCritica'),
+    btnRolar: $('btnRolar'), resultadoDado: $('resultadoDado'), feedback: $('feedbackEnvio'),
     narracao: $('narracao'), local: $('localAtual'), nomePersonagem: $('personagemNome'),
-    objetivo: $('objetivoAtual'),
+    objetivo: $('objetivoAtual'), espera: $('esperaNarrador'),
     historico: $('listaUltimasAcoes'), historicoVazio: $('historicoAcoesVazio'),
     barraCoracoes: $('barraCoracoes'), valorCoracoes: $('valorCoracoes'),
     barraInfeccao: $('barraInfeccao'), valorInfeccao: $('valorInfeccao'),
     equipamento: $('equipamento'), condicao: $('condicao'), tecnica: $('tecnica'),
+    defesa: $('valorDefesa'),
     pelagem: $('pelagem'), oficio: $('oficio'), defeito: $('defeito'),
     inventario: $('listaInventario'), inimigos: $('listaInimigos'), npcs: $('listaNpcs'),
-<<<<<<< Updated upstream
     ouro: $('valorOuro'), divida: $('valorDivida'), blocoDivida: $('blocoDivida'),
-    palco: $('palcoDado'), palcoCasa: $('palcoCasa'), casaDado: $('casaDado'), avisoPalco: $('avisoPalco'), btnFecharPalco: $('btnFecharPalco'), btnAceitarPoder: $('btnAceitarPoder'),
-=======
-    ouro: $('valorOuro'), divida: $('valorDivida'), linhaDivida: $('linhaDivida'), btnAceitarPoder: $('btnAceitarPoder'),
->>>>>>> Stashed changes
+    btnAceitarPoder: $('btnAceitarPoder'),
     atributos: { garra: $('atributoGarra'), manha: $('atributoManha'), pulo: $('atributoPulo'), acaso: $('atributoAcaso') },
 };
 
@@ -64,7 +57,7 @@ async function postarJson(url, payload, mensagemSemUrl) {
     });
     const dados = await resposta.json().catch(() => null);
     if (!resposta.ok || !dados) {
-        const erro = new Error(dados?.erro || 'Não foi possível receber a resposta. Verifique sua sessão.');
+        const erro = new Error(dados?.erro || 'O narrador não respondeu. Verifique sua sessão e tente de novo.');
         erro.dados = dados;
         throw erro;
     }
@@ -72,11 +65,11 @@ async function postarJson(url, payload, mensagemSemUrl) {
 }
 
 function enviarParaServidor(payload) {
-    return postarJson(urlAcao, payload, 'O servidor ainda não está conectado (data-url-acao vazio).');
+    return postarJson(urlAcao, payload, 'Não foi possível falar com o narrador. Recarregue a página.');
 }
 
 function iniciarNoServidor(payload) {
-    return postarJson(urlIniciar, payload, 'O servidor ainda não está conectado (data-url-iniciar vazio).');
+    return postarJson(urlIniciar, payload, 'Não foi possível abrir a história. Recarregue a página.');
 }
 
 /* ==========================================================================
@@ -181,6 +174,7 @@ function atualizarComTransicao(elemento, texto) {
 
 function mostrarPersonagem(p) {
     if (p.nome !== undefined) el.nomePersonagem.textContent = p.nome;
+    if (p.defesa !== undefined) el.defesa.textContent = String(p.defesa);
     definirMedidor(el.barraCoracoes, el.valorCoracoes, p.coracoes, 6);
     definirMedidor(el.barraInfeccao, el.valorInfeccao, p.infeccao, 5);
 
@@ -219,7 +213,9 @@ function mostrarUltimasAcoes(acoes) {
     el.historicoVazio.hidden = itens.length > 0;
 }
 
-function mostrarResposta(dados, { adiarNarracao = false, manterRolagem = false } = {}) {
+function mostrarResposta(dados, { adiarNarracao = false } = {}) {
+    if (Array.isArray(dados.inimigos)) nomesDaCena.inimigos = dados.inimigos.map((i) => textoHumano(i.nome)).filter(Boolean);
+    if (Array.isArray(dados.npcs)) nomesDaCena.npcs = dados.npcs.map((n) => textoHumano(n.nome)).filter(Boolean);
     if (dados.narracao !== undefined && !adiarNarracao) atualizarComTransicao(el.narracao, dados.narracao);
     if (dados.local_atual !== undefined) atualizarComTransicao(el.local, dados.local_atual);
     if (dados.objetivo !== undefined) el.objetivo.textContent = dados.objetivo;
@@ -229,112 +225,99 @@ function mostrarResposta(dados, { adiarNarracao = false, manterRolagem = false }
     if (dados.ouro !== undefined) el.ouro.textContent = String(dados.ouro);
     if (dados.divida !== undefined) {
         el.divida.textContent = String(dados.divida);
-<<<<<<< Updated upstream
         el.blocoDivida.hidden = !Number(dados.divida);
-=======
-        el.linhaDivida.hidden = Number(dados.divida) <= 0;
->>>>>>> Stashed changes
     }
     if (dados.poder_disponivel !== undefined) el.btnAceitarPoder.hidden = !dados.poder_disponivel;
     if (Array.isArray(dados.ultimas_acoes)) mostrarUltimasAcoes(dados.ultimas_acoes);
     const ambiente = dados.ambiente ?? dados.tipo_ambiente ?? dados.environment;
-    if (ambiente !== undefined) configurarAtmosfera(ambiente);
-    if (manterRolagem) {
-        rolagemPendente = dados.rolagem_pendente || null;
-        atualizarBotoes();
-    } else definirRolagemPendente(dados.rolagem_pendente);
-}
-
-/* Atmosfera: partículas genéricas com cor e movimento recebidos do estado da cena. */
-const PERFIS_AMBIENTE = {
-    floresta: { cor: '244, 216, 121', vx: -.08, vy: -.16, velocidade: .7 },
-    pantano: { cor: '164, 199, 137', vx: .1, vy: -.08, velocidade: .55 },
-    caverna: { cor: '175, 194, 221', vx: .04, vy: -.12, velocidade: .38 },
-    ruinas: { cor: '220, 177, 126', vx: -.12, vy: -.1, velocidade: .62 },
-};
-const contextoParticulas = el.particulasCena?.getContext('2d');
-let perfilParticulas = PERFIS_AMBIENTE.floresta;
-let particulas = [];
-let quadroParticulas = 0;
-
-function nomeAmbiente(valor) {
-    const cru = typeof valor === 'object' && valor ? (valor.ambiente ?? valor.tipo ?? valor.nome ?? valor.id) : valor;
-    return String(cru || 'floresta').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replaceAll(' ', '_');
-}
-
-function configurarAtmosfera(valor) {
-    const ambiente = nomeAmbiente(valor);
-    perfilParticulas = PERFIS_AMBIENTE[ambiente] || { cor: '232, 223, 198', vx: -.04, vy: -.12, velocidade: .45 };
-    document.body.dataset.ambiente = ambiente;
-    el.particulasCena?.parentElement.style.setProperty('--cor-atmosfera', `rgba(${perfilParticulas.cor}, .11)`);
-    if (el.particulasCena) el.particulasCena.dataset.ambiente = ambiente;
-    redimensionarParticulas();
-    desenharParticulas();
-    animarParticulas();
-}
-
-function redimensionarParticulas() {
-    const canvas = el.particulasCena;
-    if (!canvas || !contextoParticulas) return;
-    const largura = canvas.clientWidth;
-    const altura = canvas.clientHeight;
-    if (!largura || !altura) return;
-    const escala = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.round(largura * escala);
-    canvas.height = Math.round(altura * escala);
-    contextoParticulas.setTransform(escala, 0, 0, escala, 0, 0);
-    const total = Math.max(18, Math.min(42, Math.round(largura * altura / 6500)));
-    particulas = Array.from({ length: total }, () => ({
-        x: Math.random() * largura, y: Math.random() * altura,
-        r: .7 + Math.random() * 1.8, fase: Math.random() * Math.PI * 2,
-        vx: (Math.random() - .5) * .12 + perfilParticulas.vx,
-        vy: (Math.random() - .5) * .12 + perfilParticulas.vy,
-    }));
-}
-
-function desenharParticulas() {
-    if (!contextoParticulas || !el.particulasCena) return;
-    const canvas = el.particulasCena;
-    const largura = canvas.clientWidth, altura = canvas.clientHeight;
-    contextoParticulas.clearRect(0, 0, largura, altura);
-    particulas.forEach((p) => {
-        p.fase += .025 * perfilParticulas.velocidade;
-        p.x += p.vx * perfilParticulas.velocidade;
-        p.y += p.vy * perfilParticulas.velocidade;
-        if (p.x < -4) p.x = largura + 4;
-        if (p.x > largura + 4) p.x = -4;
-        if (p.y < -4) p.y = altura + 4;
-        if (p.y > altura + 4) p.y = -4;
-        const brilho = .16 + (Math.sin(p.fase) + 1) * .19;
-        contextoParticulas.beginPath();
-        contextoParticulas.fillStyle = `rgba(${perfilParticulas.cor}, ${brilho})`;
-        contextoParticulas.shadowColor = `rgba(${perfilParticulas.cor}, .45)`;
-        contextoParticulas.shadowBlur = p.r * 3;
-        contextoParticulas.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        contextoParticulas.fill();
-    });
-}
-
-function animarParticulas() {
-    if (quadroParticulas || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const quadro = () => {
-        quadroParticulas = 0;
-        desenharParticulas();
-        if (!document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            quadroParticulas = window.requestAnimationFrame(quadro);
-        }
-    };
-    quadroParticulas = window.requestAnimationFrame(quadro);
+    if (ambiente !== undefined) document.body.dataset.ambiente = String(ambiente);
+    definirRolagemPendente(dados.rolagem_pendente);
 }
 
 /* ==========================================================================
-   DADO D20 (exibição das rolagens do motor)
+   DADO (ilha React #tetragon-dice-root → window.TetragonDice)
+   O número exibido vem SEMPRE do motor de regras: o jogador arremessa o dado e só então
+   o POST com "rolagem_id" é enviado; a face final é o valor devolvido em "rolagens".
+   Sem a ilha (build ausente / JS falhou), um botão simples faz a rolagem sem animação.
    ========================================================================== */
 
-const TEXTO_DADO = 'Aguardando uma rolagem';
-let dado3d = null;          // preenchido por criarDado3D(); null = usa o dado simples
+const TEXTO_DADO = '';
+let narrando = false;               // a 2ª etapa do turno (narração) ainda não voltou
+
+/* ==========================================================================
+   ESPERA DO NARRADOR: Lattice Loader (padrão "orbit" do React Bits) + textos de ambiente
+   ========================================================================== */
+
+const ORBIT = [0, 1, 2, 7, null, 3, 6, 5, 4];   // ordem em que as células acendem; null = buraco
+const PASSO_LATTICE = 108;                        // step 90ms x escala 1.2
+const CICLO_LATTICE = PASSO_LATTICE * 8;
+const nomesDaCena = { inimigos: [], npcs: [] };
+const sorteia = (lista) => lista[Math.floor(Math.random() * lista.length)];
+
+function textosDeEspera({ tipo, alvo, sucesso } = {}) {
+    const inimigo = nomesDaCena.inimigos[0];
+    const npc = nomesDaCena.npcs[0];
+    const quem = alvo || (tipo === 'falar' ? npc : inimigo) || '';
+    const porTipo = {
+        atacar: sucesso === false
+            ? [`${quem || 'O inimigo'} desviando do golpe…`, 'Poeira subindo do chão pisoteado…', 'A arma raspando no vazio…']
+            : [`Sangue espirrando de ${quem || 'do inimigo'}…`, `${quem || 'O inimigo'} cambaleando para trás…`, 'O golpe ecoando pela clareira…'],
+        falar: [`${quem || 'Alguém'} pesando as palavras…`, `${quem || 'Alguém'} contando moedas em silêncio…`, 'Olhares se cruzando na penumbra…'],
+        investigar: ['Vasculhando cada canto…', 'Pegadas antigas sob a poeira…', 'Algo brilha entre as folhas…'],
+        mover: ['Passos ecoando pelo caminho…', 'A paisagem mudando ao redor…', 'O vento trazendo cheiros novos…'],
+        usar_item: ['Ajeitando o equipamento…', 'Couro estalando nas patas…'],
+        usar_tecnica: ['Energia correndo pelas patas…', 'O ar ficando pesado…'],
+    }[tipo] || [];
+    const nomes = [
+        inimigo && `${inimigo} farejando o ar…`,
+        npc && `${npc} observando de longe…`,
+    ].filter(Boolean);
+    const gerais = ['O narrador folheando as crônicas…', 'Tochas estalando ao longe…', 'Uma coruja observa em silêncio…', 'O destino afinando a pena…'];
+    return [...porTipo, ...nomes, ...gerais].sort(() => Math.random() - .5);
+}
+
+const espera = (() => {
+    const lattice = document.createElement('span');
+    lattice.className = 'lattice-loader';
+    lattice.setAttribute('aria-hidden', 'true');
+    lattice.style.setProperty('--ll-cycle', `${CICLO_LATTICE}ms`);
+    ORBIT.forEach((unidade) => {
+        const celula = document.createElement('i');
+        if (unidade === null) celula.dataset.hole = '';
+        else celula.style.animationDelay = `${Math.round(unidade * PASSO_LATTICE) - CICLO_LATTICE * 2}ms`;
+        lattice.append(celula);
+    });
+    const texto = document.createElement('p');
+    texto.className = 'espera-texto';
+    el.espera.append(lattice, texto);
+    let giro = 0;
+    let fila = [];
+    const mostrar = (valor) => { texto.textContent = valor; texto.classList.remove('trocando'); };
+    return {
+        iniciar(contexto) {
+            if (!el.espera.hidden) return;   // já esperando: mantém os textos em curso
+            fila = textosDeEspera(contexto);
+            el.espera.hidden = false;
+            el.narracao.hidden = true;
+            el.espera.setAttribute('aria-label', 'O narrador pondera sua ação');
+            mostrar(fila.shift());
+            giro = window.setInterval(() => {
+                texto.classList.add('trocando');
+                window.setTimeout(() => { if (!fila.length) fila = textosDeEspera(contexto); mostrar(fila.shift()); }, 350);
+            }, 2600);
+        },
+        parar() {
+            window.clearInterval(giro);
+            el.espera.hidden = true;
+            el.narracao.hidden = false;
+        },
+    };
+})();
+
+const pedirNarracao = () => enviarParaServidor({ campanha_id: campanhaId, narrar: true });
 let rolagemPendente = null;
 let enviando = false;
+let dadoAtivo = false;
 
 async function escreverNarracao(texto) {
     if (typeof texto !== 'string') return;
@@ -344,7 +327,7 @@ async function escreverNarracao(texto) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         el.narracao.textContent = texto;
     } else {
-        const intervalo = Math.min(16, 2800 / Math.max(texto.length, 1));
+        const intervalo = Math.min(10, 2000 / Math.max(texto.length, 1));
         for (const caractere of texto) {
             el.narracao.textContent += caractere;
             await new Promise((resolver) => window.setTimeout(resolver, intervalo));
@@ -354,358 +337,153 @@ async function escreverNarracao(texto) {
     el.narracao.setAttribute('aria-live', 'polite');
 }
 
-function limparCritico() {
-    el.dado.classList.remove('critico');
-    el.form.closest('.acao')?.classList.remove('critico');
-    el.resultadoDado.classList.remove('critico');
-    el.explosaoCritica.replaceChildren();
-}
-
-function mostrarCritico() {
-    el.dado.classList.add('critico');
-    el.form.closest('.acao')?.classList.add('critico');
-    el.resultadoDado.classList.add('critico');
-    el.explosaoCritica.replaceChildren(...Array.from({ length: 22 }, (_, indice) => {
-        const particula = document.createElement('i');
-        const angulo = (Math.PI * 2 * indice) / 22 + Math.random() * .16;
-        const distancia = 34 + Math.random() * 45;
-        particula.style.setProperty('--dx', `${Math.cos(angulo) * distancia}px`);
-        particula.style.setProperty('--dy', `${Math.sin(angulo) * distancia}px`);
-        return particula;
-    }));
-    window.setTimeout(limparCritico, 1050);
-}
-
 function definirRolagemPendente(id) {
     rolagemPendente = id || null;
-    el.avisoRolagem.textContent = '';
-    if (rolagemPendente) {
-        el.instrucaoRolar.textContent = 'Clique para rolar';
-        el.resultadoDado.textContent = TEXTO_DADO;
-        document.body.classList.add('com-rolagem');
-        if (!el.modalRolagem.open) {
-            if (typeof el.modalRolagem.showModal === 'function') el.modalRolagem.showModal();
-            else el.modalRolagem.setAttribute('open', '');
-        }
-    } else {
-        document.body.classList.remove('com-rolagem');
-        if (el.modalRolagem.open && typeof el.modalRolagem.close === 'function') el.modalRolagem.close();
-        else el.modalRolagem.removeAttribute('open');
-    }
+    el.resultadoDado.textContent = rolagemPendente ? 'Lance o dado para resolver sua ação.' : TEXTO_DADO;
     atualizarBotoes();
-    if (rolagemPendente) abrirPalco();
+    if (rolagemPendente) iniciarDado();
 }
-
-/* O dado ao lado do input é movido (o mesmo elemento) para o centro da tela. */
-function abrirPalco() {
-    if (el.palco.open) return;
-    el.avisoPalco.textContent = '';
-    el.btnFecharPalco.hidden = true;
-    el.palcoCasa.append(el.dado, el.resultadoDado);
-    el.casaDado.classList.add('vazia');
-    el.palco.showModal();
-    el.dado.focus();
-}
-
-function fecharPalco() {
-    if (el.palco.open) el.palco.close();
-    devolverDado();
-}
-
-function devolverDado() {
-    el.casaDado.append(el.dado, el.resultadoDado);
-    el.casaDado.classList.remove('vazia');
-}
-
-el.modalRolagem.addEventListener('cancel', (evento) => {
-    if (rolagemPendente) evento.preventDefault();
-});
 
 function atualizarBotoes() {
-    el.dado.disabled = enviando || !rolagemPendente;
-    if (el.palco.open && !el.dado.disabled) el.dado.focus();
-    el.btnEnviar.disabled = enviando || Boolean(rolagemPendente);
-    el.input.readOnly = enviando || Boolean(rolagemPendente);
-    el.btnAceitarPoder.disabled = enviando || Boolean(rolagemPendente);
+    const ocupado = enviando || narrando || Boolean(rolagemPendente);
+    el.btnEnviar.disabled = ocupado;
+    el.input.readOnly = ocupado;
+    el.btnAceitarPoder.disabled = ocupado;
+    el.btnRolar.hidden = !rolagemPendente || dadoAtivo;
+    el.btnRolar.disabled = enviando;
 }
 
-async function animarRolagem(numero, total) {
-    limparCritico();
-    el.dado.classList.add('rolando');
-    const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (dado3d) {
-        try {
-            await dado3d.rolar(numero, reduzir ? 0 : 1500);
-        } catch (erro) {
-            dado3d = null;
-            el.dado.querySelector('canvas').hidden = true;
-            el.dadoFallback.hidden = false;
-        }
-    } else if (!reduzir) {
-        await new Promise((resolver) => window.setTimeout(resolver, 450));
-    }
-    el.dadoFallback.textContent = String(numero);
-    const d20 = numero === 20 ? 'Sua rolagem: 20 (crítico)' : `Sua rolagem: ${numero}`;
-    el.resultadoDado.textContent = Number.isInteger(total) ? `${d20} · Força da ação: ${total}` : d20;
-    if (numero === 20 && !reduzir) mostrarCritico();
-    el.dado.classList.remove('rolando');
+function esperarIlhaDoDado(ms = 2500) {
+    if (window.TetragonDice) return Promise.resolve(window.TetragonDice);
+    if (document.body.dataset.ilhas !== 'true') return Promise.resolve(null);
+    return new Promise((resolver) => {
+        const fim = window.setTimeout(() => resolver(window.TetragonDice ?? null), ms);
+        window.addEventListener('tetragon:dice:ready', () => { window.clearTimeout(fim); resolver(window.TetragonDice ?? null); }, { once: true });
+    });
 }
 
-async function rolarDado() {
-    if (enviando || !rolagemPendente) return;
-    if (!el.palco.open) { abrirPalco(); return; }
-    enviando = true;
-<<<<<<< Updated upstream
-    el.aviso.textContent = '';
-    el.avisoPalco.textContent = '';
-    el.btnFecharPalco.hidden = true;
-    el.resultadoDado.textContent = 'A sorte está sendo lançada…';
-=======
-    el.avisoRolagem.textContent = '';
-    el.instrucaoRolar.textContent = 'A sorte está sendo lançada…';
-    el.resultadoDado.textContent = '';
->>>>>>> Stashed changes
-    atualizarBotoes();
+function textoDaRolagem(valor, total) {
+    const base = valor === 20 ? `Sua rolagem: 20 (crítico)` : `Sua rolagem: ${valor}`;
+    return Number.isInteger(total) ? `${base} · Força da ação: ${total}` : base;
+}
+
+/* Envia a confirmação do teste. Lança erro com a mesma semântica de antes (rolagem_pendente). */
+async function confirmarRolagemNoServidor() {
     try {
-        const dados = await enviarParaServidor({ campanha_id: campanhaId, rolagem_id: rolagemPendente });
-        if (!Array.isArray(dados.rolagens) || !dados.rolagens.every((n) => Number.isInteger(n) && n >= 1 && n <= 20)) {
-            throw new Error('O servidor retornou uma rolagem inválida. Tente novamente.');
-        }
-        mostrarResposta(dados, { adiarNarracao: true, manterRolagem: true });
-        el.input.value = '';
-        for (const [indice, valor] of dados.rolagens.entries()) {
-            await animarRolagem(valor, dados.totais_testes?.[indice]);
-        }
-<<<<<<< Updated upstream
-        // Deixa o resultado visível por um instante antes de revelar a narração.
-        await new Promise((resolver) => window.setTimeout(resolver, 1400));
-        if (!rolagemPendente) fecharPalco();
-=======
-        if (!dados.rolagens.length) el.resultadoDado.textContent = 'Ação resolvida sem rolagem.';
->>>>>>> Stashed changes
-        if (dados.narracao !== undefined) {
-            await new Promise((resolver) => window.setTimeout(resolver, 1200));
-        }
-        if (dados.rolagens.length > 1) {
-            el.resultadoDado.textContent += ` · Rolagens: ${dados.rolagens.join(', ')}`;
-        }
-        definirRolagemPendente(null);
-        if (dados.narracao !== undefined) await escreverNarracao(dados.narracao);
+        return await enviarParaServidor({ campanha_id: campanhaId, rolagem_id: rolagemPendente });
     } catch (erro) {
-        definirRolagemPendente(
-            erro.dados && 'rolagem_pendente' in erro.dados ? erro.dados.rolagem_pendente : rolagemPendente,
-        );
-<<<<<<< Updated upstream
-        el.aviso.textContent = erro.message;
-        if (rolagemPendente) {
-            el.avisoPalco.textContent = `${erro.message} Clique no dado para tentar de novo.`;
-            el.btnFecharPalco.hidden = false;
-        } else {
-            fecharPalco();
+        definirRolagemPendente(erro.dados && 'rolagem_pendente' in erro.dados ? erro.dados.rolagem_pendente : rolagemPendente);
+        throw erro;
+    }
+}
+
+/* Espera a 2ª etapa do turno (narração) mostrando o loader; `promessa` já pode estar em voo desde que o dado saiu. */
+async function aguardarNarracao(promessa, contexto) {
+    narrando = true;
+    atualizarBotoes();
+    espera.iniciar(contexto);
+    try {
+        const dados = await promessa;
+        mostrarResposta(dados, { adiarNarracao: true });
+        espera.parar();
+        await escreverNarracao(dados.narracao);
+    } catch (erro) {
+        espera.parar();
+        el.aviso.textContent = erro.message || 'O narrador não conseguiu terminar o turno. Recarregue a página para tentar de novo.';
+    } finally {
+        narrando = false;
+        atualizarBotoes();
+    }
+}
+
+async function concluirRolagem(dados, narracao = null) {
+    mostrarResposta(dados, { adiarNarracao: true });
+    const { rolagens = [], totais_testes: totais = [] } = dados;
+    if (rolagens.length) {
+        el.resultadoDado.textContent = rolagens.length > 1
+            ? `${textoDaRolagem(rolagens[0], totais[0])} · Rolagens: ${rolagens.join(', ')}`
+            : textoDaRolagem(rolagens[0], totais[0]);
+    }
+    if (dados.narracao_pendente) {
+        await aguardarNarracao(narracao ?? pedirNarracao(), contextoDaEspera(dados));
+    } else if (dados.narracao !== undefined) {
+        await escreverNarracao(dados.narracao);
+    }
+}
+
+const contextoDaEspera = (dados) => ({ tipo: dados.tipo_acao, alvo: dados.alvo_narrativo, sucesso: dados.sucesso });
+
+async function iniciarDado() {
+    if (dadoAtivo || !rolagemPendente) return;
+    dadoAtivo = true;
+    atualizarBotoes();
+    const ilha = await esperarIlhaDoDado();
+    if (!ilha) {                       // sem ilha: o botão "Lançar o dado" assume
+        dadoAtivo = false;
+        atualizarBotoes();
+        return;
+    }
+    let dados = null;
+    let narracao = null;
+    let controle = null;
+    try {
+        controle = ilha.roll({
+            sides: 20,
+            waitingText: 'O destino é lançado…',
+            result: async () => {
+                dados = await confirmarRolagemNoServidor();
+                if (!Array.isArray(dados.rolagens) || !dados.rolagens.length) throw new Error('O narrador não devolveu o resultado do dado.');
+                // O número já saiu: o narrador recebe o resultado completo agora, enquanto o dado ainda rola.
+                if (dados.narracao_pendente) {
+                    narracao = pedirNarracao();
+                    narracao.catch(() => {});
+                    narrando = true;
+                    atualizarBotoes();
+                    espera.iniciar(contextoDaEspera(dados));
+                }
+                return { resultado: dados.rolagens[0], total: dados.totais_testes?.[0] };
+            },
+            // Se o erro encerrou a pendência, o dado se recolhe; senão volta ao repouso para nova tentativa.
+            onError: () => { if (!rolagemPendente) controle?.cancel(); },
+        });
+        const { settled, closed } = controle;
+        const final = await settled;
+        if (final && dados) {
+            // Demais rolagens do mesmo turno (raro): lançadas automaticamente com o valor do servidor.
+            for (const [i, valor] of dados.rolagens.slice(1).entries()) {
+                const extra = ilha.roll({ sides: 20, auto: true, result: valor, total: dados.totais_testes?.[i + 1] });
+                await extra.settled;
+            }
+            await concluirRolagem(dados, narracao);
         }
-=======
-        el.instrucaoRolar.textContent = 'Falha ao rolar. Clique para tentar novamente.';
-        el.avisoRolagem.textContent = erro.message || 'Não foi possível rolar o dado. Tente novamente.';
->>>>>>> Stashed changes
+        await closed;
+    } catch (erro) {
+        el.aviso.textContent = erro.message || 'Não foi possível rolar o dado.';
+        if (narracao) { espera.parar(); narrando = false; }   // erro depois de a narração já ter sido pedida
+    } finally {
+        dadoAtivo = false;
+        atualizarBotoes();
+        if (rolagemPendente && !document.querySelector('.tg-dado')) iniciarDado();
+    }
+}
+
+/* Fallback sem a ilha: rola direto no servidor, sem animação. */
+async function rolarSemAnimacao() {
+    if (enviando || !rolagemPendente) return;
+    enviando = true;
+    atualizarBotoes();
+    el.resultadoDado.textContent = 'O destino é lançado…';
+    try {
+        const dados = await confirmarRolagemNoServidor();
+        await concluirRolagem(dados);
+    } catch (erro) {
+        el.aviso.textContent = erro.message || 'Não foi possível rolar o dado.';
     } finally {
         enviando = false;
         atualizarBotoes();
     }
 }
 
-/* ==========================================================================
-   DADO 3D (Three.js): d20 dourado. rolar(valor, ms) gira até a face certa.
-   ========================================================================== */
-
-function criarDado3D() {
-    const canvas = el.dado.querySelector('canvas');
-    const contexto = canvas.getContext('webgl2', { alpha: true, antialias: true });
-    if (!contexto) throw new Error('WebGL2 não disponível');
-
-    const renderizador = new THREE.WebGLRenderer({ canvas, context: contexto, alpha: true, antialias: true });
-    renderizador.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderizador.outputColorSpace = THREE.SRGBColorSpace;
-    renderizador.toneMapping = THREE.ACESFilmicToneMapping;
-
-    const cena = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 20);
-    camera.position.set(0, 0, 4.9);
-
-    const pmrem = new THREE.PMREMGenerator(renderizador);
-    cena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-
-    const luzPrincipal = new THREE.DirectionalLight(0xffedc2, 3.1);
-    luzPrincipal.position.set(-3.5, 4.5, 5);
-    const luzRecorte = new THREE.DirectionalLight(0xd8879a, 1.6);
-    luzRecorte.position.set(3.5, 0.5, -3);
-    const luzFrontal = new THREE.PointLight(0xffffff, 35, 9);
-    luzFrontal.position.set(1.5, 1.5, 3.5);
-    cena.add(new THREE.AmbientLight(0xffffff, 0.3), luzPrincipal, luzRecorte, luzFrontal);
-
-    // Icosaedro: 20 faces, cada uma com uma célula própria no atlas de números (5 x 4).
-    const geometria = new THREE.IcosahedronGeometry(1, 0);
-    const pos = geometria.attributes.position;
-    const faces = [];
-    for (let i = 0; i < 20; i += 1) {
-        const v = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, i * 3 + k));
-        const centro = v[0].clone().add(v[1]).add(v[2]).divideScalar(3);
-        const normal = new THREE.Vector3().crossVectors(v[1].clone().sub(v[0]), v[2].clone().sub(v[0])).normalize();
-        faces.push({ normal, apice: v[0].clone().sub(centro), numero: 0 });
-    }
-    // Faces opostas somam 21, como num d20 de verdade.
-    let proximo = 1;
-    faces.forEach((f, i) => {
-        if (f.numero) return;
-        const j = faces.findIndex((o, k) => k !== i && o.normal.dot(f.normal) < -0.99);
-        f.numero = proximo;
-        faces[j].numero = 21 - proximo;
-        proximo += 1;
-    });
-
-    const COLS = 5, LINS = 4, CEL_W = 204, CEL_H = 256;
-    const atlas = document.createElement('canvas');
-    atlas.width = COLS * CEL_W;
-    atlas.height = LINS * CEL_H;
-    const g = atlas.getContext('2d');
-    const uvs = new Float32Array(60 * 2);
-
-    faces.forEach((f, i) => {
-        const cx = (i % COLS) * CEL_W, cy = Math.floor(i / COLS) * CEL_H;
-        [[cx + CEL_W / 2, cy + 6], [cx + 4, cy + CEL_H - 6], [cx + CEL_W - 4, cy + CEL_H - 6]].forEach((p, k) => {
-            uvs[(i * 3 + k) * 2] = p[0] / atlas.width;
-            uvs[(i * 3 + k) * 2 + 1] = 1 - p[1] / atlas.height;
-        });
-
-        const grad = g.createRadialGradient(cx + CEL_W / 2, cy + CEL_H * 0.6, 8, cx + CEL_W / 2, cy + CEL_H * 0.6, CEL_H * 0.75);
-        grad.addColorStop(0, '#a94452');
-        grad.addColorStop(0.58, '#681c2a');
-        grad.addColorStop(1, '#310c16');
-        g.fillStyle = grad;
-        g.fillRect(cx, cy, CEL_W, CEL_H);
-
-        const x = cx + CEL_W / 2, y = cy + CEL_H * 0.64;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.font = `700 ${f.numero > 9 ? 96 : 112}px Georgia, serif`;
-        g.save();
-        g.shadowColor = 'rgba(244, 216, 121, .72)'; // brilho suave da gravação dourada
-        g.shadowBlur = 5;
-        g.fillStyle = 'rgba(244, 216, 121, .7)';
-        g.fillText(String(f.numero), x - 1, y - 2);
-        g.shadowColor = 'rgba(45, 17, 12, .85)';
-        g.shadowBlur = 2;
-        g.fillStyle = '#f4d879';
-        g.fillText(String(f.numero), x, y);
-        g.restore();
-        if (f.numero === 6 || f.numero === 9) g.fillRect(x - 22, y + 52, 44, 7); // sublinhado: 6 não vira 9
-    });
-    geometria.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-
-    const textura = new THREE.CanvasTexture(atlas);
-    textura.colorSpace = THREE.SRGBColorSpace;
-    textura.anisotropy = 8;
-
-    const dado = new THREE.Mesh(geometria, new THREE.MeshPhysicalMaterial({
-        map: textura, color: 0xffe8d6, metalness: 0.24, roughness: 0.27,
-        clearcoat: 0.8, clearcoatRoughness: 0.2, flatShading: true, envMapIntensity: 1.15,
-    }));
-    // Filete de metal antigo nas arestas, ecoando o dourado dos painéis.
-    dado.add(new THREE.LineSegments(
-        new THREE.EdgesGeometry(geometria),
-        new THREE.LineBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.78 })
-    ));
-    const grupo = new THREE.Group();
-    grupo.add(dado);
-    cena.add(grupo);
-
-    // Orientação que deixa a face do número voltada para a câmera, com o número em pé.
-    function orientacaoDaFace(numero) {
-        const f = faces.find((o) => o.numero === numero);
-        const q1 = new THREE.Quaternion().setFromUnitVectors(f.normal, new THREE.Vector3(0, 0, 1));
-        const a = f.apice.clone().applyQuaternion(q1);
-        const qz = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2 - Math.atan2(a.y, a.x));
-        return qz.multiply(q1);
-    }
-
-    function ajustarTamanho() {
-        const lado = Math.round(el.dado.clientWidth) || 260;
-        renderizador.setSize(lado, lado, false);
-        renderizador.render(cena, camera);
-    }
-
-    const movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const suave = (t) => 1 - Math.pow(1 - t, 3);
-    let animacao = null;
-    let repouso = orientacaoDaFace(20);
-    let quadroPendente = 0;
-    let ocultoDesde = 0;
-
-    function quadro(agora) {
-        quadroPendente = 0;
-        if (animacao) {
-            const p = Math.min((agora - animacao.inicio) / animacao.duracao, 1);
-            const giro = new THREE.Quaternion().setFromAxisAngle(animacao.eixo, (1 - suave(p)) * animacao.voltas * Math.PI * 2);
-            dado.quaternion.copy(animacao.alvo).multiply(giro);
-            grupo.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * 0.38 * (1 - p);
-            grupo.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.1);
-            if (p >= 1) { const fim = animacao.resolver; animacao = null; fim(); }
-        } else {
-            grupo.position.y = Math.sin(agora / 1000 * 1.4) * 0.05; // flutua em repouso
-            grupo.scale.setScalar(1);
-            dado.quaternion.copy(repouso);
-        }
-        renderizador.render(cena, camera);
-        if (!document.hidden && (!movimentoReduzido.matches || animacao)) {
-            quadroPendente = window.requestAnimationFrame(quadro);
-        }
-    }
-
-    function iniciarQuadros() {
-        if (!document.hidden && !quadroPendente) quadroPendente = window.requestAnimationFrame(quadro);
-    }
-
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-            ocultoDesde = performance.now();
-            window.cancelAnimationFrame(quadroPendente);
-            quadroPendente = 0;
-        } else {
-            if (animacao && ocultoDesde) animacao.inicio += performance.now() - ocultoDesde;
-            ocultoDesde = 0;
-            iniciarQuadros();
-        }
-    });
-    movimentoReduzido.addEventListener('change', iniciarQuadros);
-
-    canvas.hidden = false;
-    el.dadoFallback.hidden = true;
-    new ResizeObserver(ajustarTamanho).observe(el.dado);
-    dado.quaternion.copy(repouso);
-    ajustarTamanho();
-    iniciarQuadros();
-
-    return {
-        rolar(valor, duracao = 1900) {
-            const alvo = orientacaoDaFace(valor);
-            repouso = alvo;
-            if (!duracao) {
-                dado.quaternion.copy(alvo);
-                grupo.position.y = 0;
-                renderizador.render(cena, camera);
-                return Promise.resolve();
-            }
-            return new Promise((resolver) => {
-                animacao = {
-                    inicio: performance.now(), duracao, alvo, resolver,
-                    eixo: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
-                    voltas: 3 + Math.random() * 2,
-                };
-                iniciarQuadros();
-            });
-        },
-    };
-}
 
 /* ==========================================================================
    JANELA "PRIMEIRO CONTEXTO" (abre ao carregar a tela; o jogo fica desfocado por trás)
@@ -713,14 +491,10 @@ function criarDado3D() {
 
 const modal = {
     dialog: $('modalContexto'), form: $('formContexto'), input: $('inputContexto'), aviso: $('avisoContexto'),
-<<<<<<< Updated upstream
     btnIa: $('btnGerarContexto'), btnComecar: $('btnComecar'), btnFechar: $('btnFecharContexto'),
     cartoes: $('cartoes'), campoLivre: $('campoLivre'),
-=======
-    btnComecar: $('btnComecar'), seletor: $('seletorCenario'), cards: $('cardsCenario'),
-    contador: $('contadorContexto'),
->>>>>>> Stashed changes
 };
+let gerandoContexto = false;
 let iniciandoHistoria = false;
 
 function cenarioEscolhido() {
@@ -728,22 +502,15 @@ function cenarioEscolhido() {
 }
 
 function atualizarBotoesContexto() {
-<<<<<<< Updated upstream
     const ocupado = gerandoContexto || iniciandoHistoria;
     modal.btnIa.disabled = ocupado;
     modal.btnComecar.disabled = ocupado || cenarioEscolhido() === undefined;
     modal.cartoes.disabled = ocupado;
-=======
-    const ocupado = iniciandoHistoria;
-    modal.btnComecar.disabled = ocupado;
-    modal.seletor.disabled = ocupado;
->>>>>>> Stashed changes
     modal.input.readOnly = ocupado;
-    modal.cards.querySelectorAll('.card-cenario').forEach((card) => { card.disabled = ocupado; });
+    modal.btnIa.classList.toggle('gerando', gerandoContexto);
 }
 
 function atualizarSelecaoCenario() {
-<<<<<<< Updated upstream
     modal.campoLivre.hidden = cenarioEscolhido() !== '';
     modal.aviso.textContent = '';
     atualizarBotoesContexto();
@@ -763,20 +530,6 @@ function ativarInclinacao(cartao) {
         corpo.style.setProperty('--by', `${y * 100}%`);
     });
     cartao.addEventListener('pointerleave', () => corpo.removeAttribute('style'));
-=======
-    const fixo = Boolean(modal.seletor.value);
-    modal.cards.querySelectorAll('.card-cenario').forEach((card) => {
-        card.setAttribute('aria-pressed', String(card.dataset.cenario === modal.seletor.value));
-    });
-    modal.input.hidden = fixo;
-    modal.input.previousElementSibling.hidden = fixo;
-    modal.contador.hidden = fixo;
-}
-
-function selecionarCenario(card) {
-    modal.seletor.value = card.dataset.cenario;
-    atualizarSelecaoCenario();
->>>>>>> Stashed changes
 }
 
 function abrirContexto() {
@@ -784,10 +537,6 @@ function abrirContexto() {
     if (typeof modal.dialog.showModal === 'function') modal.dialog.showModal();
     else modal.dialog.setAttribute('open', '');
     modal.cartoes.querySelector('input').focus();
-}
-
-function impedirFechamentoContexto(evento) {
-    evento.preventDefault();
 }
 
 function fecharContexto() {
@@ -798,7 +547,6 @@ function fecharContexto() {
     }
 }
 
-<<<<<<< Updated upstream
 async function gerarContextoComIa() {
     if (gerandoContexto || iniciandoHistoria) return;
     gerandoContexto = true;
@@ -824,11 +572,6 @@ async function gerarContextoComIa() {
 async function comecarHistoria() {
     if (gerandoContexto || iniciandoHistoria || cenarioEscolhido() === undefined) return;
     const tema = cenarioEscolhido() === '' ? modal.input.value.trim() : '';
-=======
-async function comecarHistoria() {
-    if (iniciandoHistoria) return;
-    const tema = modal.input.value.trim();
->>>>>>> Stashed changes
     modal.aviso.textContent = '';
     iniciandoHistoria = true;
     atualizarBotoesContexto();
@@ -849,81 +592,32 @@ async function comecarHistoria() {
     }
 }
 
-<<<<<<< Updated upstream
 modal.btnIa.addEventListener('click', gerarContextoComIa);
 modal.cartoes.addEventListener('change', atualizarSelecaoCenario);
 modal.cartoes.querySelectorAll('.cartao').forEach(ativarInclinacao);
-// O dado só some do centro depois de rolado (ou, após um erro, pelo botão de voltar).
-el.palco.addEventListener('cancel', (evento) => evento.preventDefault());
-el.palco.addEventListener('close', () => {
-    devolverDado();
-    if (rolagemPendente && el.btnFecharPalco.hidden) abrirPalco();
-});
-el.btnFecharPalco.addEventListener('click', fecharPalco);
 $('btnLateral').addEventListener('click', (evento) => {
     const fechada = document.body.classList.toggle('lateral-fechada');
     evento.currentTarget.setAttribute('aria-expanded', String(!fechada));
     evento.currentTarget.textContent = fechada ? 'Abrir painel' : 'Recolher painel';
 });
 modal.btnFechar.addEventListener('click', fecharContexto);
-=======
-modal.cards.addEventListener('click', (evento) => {
-    const card = evento.target.closest('.card-cenario');
-    if (card) selecionarCenario(card);
-});
-modal.cards.addEventListener('keydown', (evento) => {
-    const cards = [...modal.cards.querySelectorAll('.card-cenario')];
-    const indice = cards.indexOf(evento.target);
-    if (indice < 0) return;
-    let proximo = null;
-    if (evento.key === 'ArrowRight' || evento.key === 'ArrowDown') proximo = (indice + 1) % cards.length;
-    if (evento.key === 'ArrowLeft' || evento.key === 'ArrowUp') proximo = (indice - 1 + cards.length) % cards.length;
-    if (evento.key === 'Home') proximo = 0;
-    if (evento.key === 'End') proximo = cards.length - 1;
-    if (proximo !== null) {
-        evento.preventDefault();
-        cards[proximo].focus();
-        cards[proximo].click();
-    }
-});
-modal.cards.querySelectorAll('.cenario-miniatura[data-imagem]').forEach((miniatura) => {
-    const imagem = new Image();
-    imagem.onload = () => miniatura.style.setProperty('--cenario-imagem', `url("${imagem.src}")`);
-    imagem.src = miniatura.dataset.imagem;
-});
-const ponteiroPreciso = window.matchMedia('(hover: hover) and (pointer: fine)');
-const movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
-if (ponteiroPreciso.matches && !movimentoReduzido.matches) {
-    modal.cards.querySelectorAll('.card-cenario').forEach((card) => {
-        card.addEventListener('pointermove', (evento) => {
-            const caixa = card.getBoundingClientRect();
-            const x = (evento.clientX - caixa.left) / caixa.width;
-            const y = (evento.clientY - caixa.top) / caixa.height;
-            card.style.transform = `perspective(700px) rotateX(${(0.5 - y) * 7}deg) rotateY(${(x - 0.5) * 7}deg) scale(1.025)`;
-            card.style.setProperty('--brilho-x', `${x * 100}%`);
-            card.style.setProperty('--brilho-y', `${y * 100}%`);
-        });
-        card.addEventListener('pointerleave', () => { card.style.transform = ''; });
-    });
-}
-modal.seletor.addEventListener('change', atualizarSelecaoCenario);
-modal.dialog.addEventListener('cancel', impedirFechamentoContexto);
->>>>>>> Stashed changes
 modal.dialog.addEventListener('close', () => document.body.classList.remove('com-modal'));
 modal.form.addEventListener('submit', (evento) => {
     evento.preventDefault();
     comecarHistoria();
 });
-modal.input.addEventListener('input', () => {
-    modal.contador.textContent = `${modal.input.value.length}/300`;
-    if (!iniciandoHistoria) modal.aviso.textContent = '';
+modal.input.addEventListener('input', () => { if (!gerandoContexto && !iniciandoHistoria) modal.aviso.textContent = ''; });
+modal.input.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Enter' && (evento.ctrlKey || evento.metaKey) && !evento.isComposing) {
+        evento.preventDefault();
+        modal.form.requestSubmit();
+    }
 });
 el.btnAceitarPoder.addEventListener('click', async () => {
     if (enviando || rolagemPendente) return;
     enviando = true;
     atualizarBotoes();
-    el.feedback.textContent = 'Aceitando o poder…';
-    el.feedback.classList.add('visivel');
+    espera.iniciar();
     try {
         const dados = await enviarParaServidor({
             campanha_id: campanhaId,
@@ -934,6 +628,7 @@ el.btnAceitarPoder.addEventListener('click', async () => {
     } catch (erro) {
         el.aviso.textContent = erro.message || 'Não foi possível registrar a escolha.';
     } finally {
+        espera.parar();
         enviando = false;
         atualizarBotoes();
     }
@@ -958,20 +653,22 @@ el.form.addEventListener('submit', async (evento) => {
     el.aviso.textContent = '';
     enviando = true;
     atualizarBotoes();
-    el.feedback.textContent = 'Processando sua ação…';
-    el.feedback.classList.add('visivel');
+    el.feedback.classList.remove('visivel');
     window.clearTimeout(el.feedbackTimer);
+    espera.iniciar();
 
     try {
         const dados = await enviarParaServidor({ campanha_id: campanhaId, acao });
         mostrarResposta(dados);
         el.feedback.textContent = rolagemPendente ? 'Role o dado para resolver sua ação.' : '✓ Ação processada';
+        el.feedback.classList.add('visivel');
         if (!rolagemPendente) el.input.value = '';
     } catch (erro) {
         if (erro.dados?.rolagem_pendente) definirRolagemPendente(erro.dados.rolagem_pendente);
         el.feedback.classList.remove('visivel');
-        el.aviso.textContent = erro.message || 'Não foi possível enviar a ação. Tente de novo.';
+        el.aviso.textContent = erro.message || 'A ação não chegou ao narrador. Tente de novo.';
     } finally {
+        espera.parar();
         enviando = false;
         atualizarBotoes();
         el.feedbackTimer = window.setTimeout(() => el.feedback.classList.remove('visivel'), 2600);
@@ -998,41 +695,7 @@ document.querySelectorAll('.controle-painel').forEach((botao) => {
     });
 });
 
-el.dado.addEventListener('click', rolarDado);
-
-let quadroParallax = 0;
-window.addEventListener('scroll', () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || quadroParallax) return;
-    quadroParallax = window.requestAnimationFrame(() => {
-        const deslocamento = Math.max(-8, Math.min(8, window.scrollY * -0.018));
-        document.querySelector('.arte-cena')?.style.setProperty('--parallax-y', `${deslocamento}px`);
-        quadroParallax = 0;
-    });
-}, { passive: true });
-
-const movimentoAmbiente = window.matchMedia('(prefers-reduced-motion: reduce)');
-document.addEventListener('visibilitychange', () => {
-    if (document.hidden && quadroParticulas) {
-        window.cancelAnimationFrame(quadroParticulas);
-        quadroParticulas = 0;
-    } else animarParticulas();
-});
-movimentoAmbiente.addEventListener('change', () => {
-    if (movimentoAmbiente.matches && quadroParticulas) {
-        window.cancelAnimationFrame(quadroParticulas);
-        quadroParticulas = 0;
-    } else animarParticulas();
-});
-new ResizeObserver(() => { redimensionarParticulas(); desenharParticulas(); }).observe(document.querySelector('.arte-cena'));
-configurarAtmosfera(document.body.dataset.ambiente || 'floresta');
-
-Promise.all([import('three'), import('three/addons/environments/RoomEnvironment.js')]).then(([three, ambiente]) => {
-    THREE = three;
-    RoomEnvironment = ambiente.RoomEnvironment;
-    dado3d = criarDado3D();
-}).catch((erro) => {
-    console.warn('Dado 3D indisponível, usando o dado simples.', erro);
-});
+el.btnRolar.addEventListener('click', rolarSemAnimacao);
 
 atualizarSelecaoCenario();
 if (document.body.dataset.contextoIniciado !== 'true') abrirContexto();
@@ -1040,7 +703,9 @@ if (document.body.dataset.contextoIniciado !== 'true') abrirContexto();
 const estadoInicial = document.getElementById('estadoInicial');
 if (estadoInicial) {
     try {
-        mostrarResposta(JSON.parse(estadoInicial.textContent));
+        const inicial = JSON.parse(estadoInicial.textContent);
+        mostrarResposta(inicial);
+        if (inicial.narracao_pendente) aguardarNarracao(pedirNarracao(), {});   // a página foi recarregada no meio do turno
     } catch (erro) {
         console.warn('Estado inicial inválido; mantendo a tela padrão.', erro);
     }

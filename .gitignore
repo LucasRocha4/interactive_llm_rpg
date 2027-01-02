@@ -7,3 +7,9 @@ __pycache__/
 .env.*
 !.env.example
 .github
+node_modules/
+llm_interactive_rpg/app/static/dist/
+
+# Dependências e build do frontend (gerados por npm install / npm run build)
+node_modules/
+llm_interactive_rpg/app/static/dist/

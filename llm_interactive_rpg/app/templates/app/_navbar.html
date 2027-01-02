@@ -1,0 +1,14 @@
+{% load static %}
+<header class="tg-nav{% if nav_sobreposta %} tg-nav--sobreposta{% endif %}">
+  <a class="tg-nav__marca" href="{% url 'home' %}" aria-label="Tetragon — voltar à página inicial">TETRAGON</a>
+  <nav class="tg-nav__links" aria-label="Navegação principal">
+    {% if user.is_authenticated %}
+      <a href="{% url 'hub' %}"{% if request.resolver_match.url_name == 'hub' %} aria-current="page"{% endif %}>Hub</a>
+      <a href="{% url 'campanhas' %}"{% if request.resolver_match.url_name == 'campanhas' %} aria-current="page"{% endif %}>Campanhas</a>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sair</button></form>
+    {% else %}
+      <a href="{% url 'login' %}">Entrar</a>
+      <a class="tg-nav__destaque" href="{% url 'register' %}">Cadastrar</a>
+    {% endif %}
+  </nav>
+</header>

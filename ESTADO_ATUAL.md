@@ -1,186 +1,194 @@
 # Estado atual do projeto
 
-## O que foi implementado
+Atualizado em 2027-01-02.
 
-O pipeline de teste funciona no terminal:
+## Resumo
 
-1. O jogador informa uma ação em português.
-2. O Gemini interpreta a intenção, os IDs da cena e, quando necessário, a
-   dificuldade qualitativa: `facil`, `media`, `dificil` ou `absurda`.
-3. A bridge converte a intenção em `PedidoMotor`. Perguntas pendentes impedem a
-   execução até que a ação seja esclarecida.
-4. O motor Python consulta as regras, executa rolagens e aplica as alterações.
-5. Uma segunda chamada ao Gemini narra o resultado já validado, em texto puro.
-6. O terminal mostra a narração e registra internamente o envelope mecânico completo.
+O projeto é um RPG interativo em português com Django, PostgreSQL, Redis,
+Gemini, React em islas Vite e um motor Python de regras. Ele oferece uma
+interface web, uma demonstração interativa em terminal e scripts de avaliação
+da interpretadora e do narrador.
 
-A primeira LLM não escolhe dificuldades numéricas, não rola dados e não calcula dano.
-A segunda LLM também não possui autoridade mecânica: não recalcula resultados, não
-inventa entidades ou fatos e não altera personagem nem cena. Em bloqueios, ela descreve
-apenas a restrição; em esclarecimentos, faz somente a pergunta necessária.
-O motor aceita um gerador aleatório injetável para testes reproduzíveis. Os
-arquivos oficiais de regras ficam em `llm_interactive_rpg/app/regras/`.
+O ciclo principal é:
 
-### Campanhas, personagens, NPCs e itens
+1. o jogador descreve uma ação;
+2. o parser Gemini transforma o texto em uma intenção estruturada;
+3. a bridge valida IDs e monta um `PedidoMotor`;
+4. o motor aplica regras, rolagens, custos e efeitos;
+5. o narrador Gemini recebe apenas o resultado mecânico e produz a narração;
+6. o resultado final atualiza a ficha, a cena e o estado da campanha.
 
-- O Django persiste campanhas, personagens, NPCs, itens e usuários em
-  PostgreSQL. O Compose usa o serviço `db`; na execução local, `POSTGRES_HOST`
-  aponta para `localhost`.
-- As migrations criam uma campanha padrão com a ficha `bongo_chule`, caso ela
-  não exista. O cadastro é feito a partir de
-  `llm_interactive_rpg/app/regras/exemplos_de_ficha.json`.
-- O painel administrativo permite cadastrar e consultar esses dados. Uma
-  campanha própria ativa e com personagem tem prioridade sobre a campanha demo
-  ao iniciar o jogo pelo terminal.
-- O contexto enviado ao Gemini inclui a campanha, o personagem e os NPCs
-  carregados do banco.
+Nenhuma das chamadas ao Gemini calcula dano, decide dificuldade numérica,
+rola dados ou altera diretamente personagem, cena ou inventário.
 
-### Ficha e cena de teste
+## O que está implementado
 
-- A ficha padrão é **Bongo "Chulé"**, de ID `bongo_chule`, carregada de
-  `llm_interactive_rpg/app/regras/exemplos_de_ficha.json`.
-- A ficha começa com 6 corações, infecção 0, machado de pedra e a técnica
-  Bater no Peito. A cena simulada contém um rato e uma cobra.
-- Personagem e cena são mantidos em memória durante a sessão. Ao reiniciar,
-  voltam ao estado inicial; a ficha de origem não é alterada.
-- O inventário é um mapa de quantidades, separado da lista de equipamentos.
-  Informações necessárias ausentes interrompem a ação com esclarecimento.
+### Aplicação Django
 
-### Motor de regras
+- Cadastro e login com e-mail normalizado em minúsculas.
+- Proteção de login com Turnstile após falhas consecutivas e bloqueio por IP.
+- Hub do jogador, criação e exclusão de campanhas e cadastro de personagens.
+- Limite de três campanhas por usuário, incluindo campanhas inativas.
+- Campanhas próprias persistidas no PostgreSQL.
+- Painel administrativo para consultar dados do jogo.
+- Páginas personalizadas de erro 404 e 500.
+- Arquivos estáticos organizados para desenvolvimento local e Docker.
 
-- Dificuldades da tabela: Fácil 8, Média 12, Difícil 16 e Absurda 20.
-- Testes usam `d20 + atributo`; vantagem e desvantagem se cancelam. Um 20
-  natural garante sucesso e um 1 natural é uma mancada.
-- Ataques usam a Defesa do alvo. O dano é fixo, pode ser dobrado por crítico e
-  é reduzido pela proteção sem ficar negativo. Estilingues consomem pedras;
-  recolher uma pedra exige Manha contra Fácil.
-- Com 0 corações, o personagem fica Caído. Pode tentar levantar, usar banana
-  curativa ou ativar Cura Dramática quando disponível; outras ações são
-  bloqueadas. Três falhas ao levantar causam morte. Infecção 5 causa morte e
-  zumbificação.
-- As ações e técnicas dos JSONs possuem tratamento no motor, incluindo custos,
-  efeitos e limites aplicáveis; ações que exigem contexto ausente solicitam
-  esclarecimento.
-- Turnos, efeitos e recargas avançam com ações executadas. O encerramento da
-  cena depende do objetivo e de uma abertura de transição; dormir pode avançar
-  o dia, desde que não haja evento pendente.
-- Em cada ação executada, depois da ação do jogador, cada inimigo vivo com
-  configuração de ataque faz um teste contra a Defesa do personagem. Acertos
-  aplicam dano e proteção no motor; inimigos derrotados não reagem. A reação
-  acontece após a confirmação da rolagem, não enquanto ela está pendente. Ações
-  bloqueadas ou aguardando esclarecimento não avançam o turno nem provocam
-  ataques. Inimigos sem configuração de ataque não são hostis mecanicamente;
-  táticas de NPCs e eventos ambientais ainda não estão implementados.
+### Fichas e equipamento
 
-## Como testar localmente
+- Ficha persistida com atributos, pelagem, ofício, defeito, corações,
+  infecção, ouro, dívidas, equipamentos, inventário, condições e técnicas.
+- Criação de ficha vinculada a uma campanha própria ativa.
+- Kits iniciais selecionados pela coluna do ofício.
+- Campo de arma favorita adicionada à ficha.
+- Ataques comuns sem arma explícita usam a arma favorita equipada quando ela
+  for uma arma válida; caso contrário, procuram outra arma equipada adequada.
+- Ataques sem arma disponível pedem esclarecimento em vez de selecionar um
+  equipamento aleatório.
+- Ação de equipar, inventário por ID com quantidades e catálogo de itens.
+- Migração `0006_character_favorite_weapon.py` adiciona `arma_favorita_id`.
 
-Na raiz do projeto, crie e ative o ambiente virtual se necessário:
+### Cenários e progressão
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
+- Cenários disponíveis em Aúria, Obsidiana e Vesper.
+- A cena atual contém local, saídas, sinais aceitos, NPCs, objetos e inimigos.
+- Estado de missão separado da descrição narrativa:
+  disponível, em andamento, concluída, recusada ou cancelada.
+- Saídas podem exigir sinal, missão, combate ou outro bloqueio diegético.
+- A progressão valida IDs vindos do parser antes de aplicar sinais.
+- Sinais implícitos da saída são aplicados somente ao atravessar uma saída
+  não bloqueada.
+- Transições preservam estados de inimigos por cena e armam aparições baseadas
+  em flags.
+- O cenário demonstra missão de escolta, pagamento, conclusão e consequências.
 
-### Testes automáticos, sem Gemini
+### Regras do motor
+
+- Dificuldades oficiais: Fácil 8, Média 12, Difícil 16 e Absurda 20.
+- Teste com `d20 + atributo`, vantagem e desvantagem.
+- Um 20 natural garante sucesso; um 1 natural é mancada.
+- Ataques usam Defesa e proteção. Dano crítico é dobrado e proteção não deixa
+  dano negativo.
+- Estilingues consumem pedras; recolher pedra exige Manha contra Fácil.
+- Personagem pode ficar Caído, levantar, usar bananas ou ativar Cura Dramática.
+- Infecção máxima causa morte e zumbificação; três falhas ao levantar causam
+  morte do personagem.
+- NPC agredido pode ser convertido em inimigo. Quando seus corações chegam a
+  zero, o estado é marcado como morto, em vez de deixá-lo somente Caído.
+- Turnos, recargas, efeitos temporários e usos de técnicas avançam apenas para
+  ações executadas.
+- Inimigos vivos com configuração de ataque reagem após a ação e a confirmação
+  da rolagem. Ações bloqueadas ou pendentes não consumem turno.
+- NPCs sem configuração de ataque não são inimigos hostis automaticamente.
+
+### Conversa, negociação e consequências
+
+- NPCs possuem personalidade, interesses, resistência social e memória local.
+- A memória guarda humor, fatos conhecidos, acordos e marcação de segredo.
+- Humor varia de furioso a simpático e altera a dificuldade social.
+- Abordagens implementadas: persuadir, intimidar, enganar e pechinchar.
+- Persistência de negociação em `cena["social"]`, incluindo falhas e teto.
+- Sucesso social pode revelar o segredo do NPC uma única vez.
+- Ataques a NPCs deixam testemunhas desconfiadas e podem cancelar contratos.
+- Consequências de agressão podem alterar flags e a missão do cenário.
+
+### Parser, narrador e segurança
+
+- Parser classificado em intenção, alvo, ação, equipamento, dificuldade,
+  sinais, destino e abordagem social.
+- Perguntas pendentes impedem o motor até haver esclarecimento.
+- Para ataques comuns com alvo claro, o parser não deve pedir arma: o motor
+  escolhe a arma favorita ou outra arma equipada.
+- IDs do parser são validados contra catálogos e entidades da cena.
+- O narrador recebe dados mecânicos estruturados, não instruções para recalcular.
+- Divergências entre a narração e o resultado mecânico são detectadas em casos
+  objetivos, como ataque que acerta mas foi narrado como erro ou NPC morto que
+  foi narrado apenas como derrotado.
+- O narrador tenta outro modelo Gemini em falhas transitórias e usa fallback
+  determinístico em falha persistente.
+- Há proteções contra prompt injection e contra conteúdo não autorizado.
+
+### Interface web
+
+- Django renderiza todas as páginas; React é usado como islas Vite.
+- Islas existentes: fundo Tetragon, carrossel de introdução e dado 3D.
+- O dado usa Three.js pela CDN. Sem WebGL2 ou CDN disponível, degrada para 2D.
+- Os estilos podem ser testados por `?estilo=realista`, `?estilo=meio-termo`
+  ou `?estilo=cartoon`.
+- Sem build do frontend ou com JavaScript desligado, a página mantém o HTML
+  servido pelo Django.
+- `app/static/dist/` não é versionado e deve ser gerado no deploy.
+
+## Estrutura relevante
+
+- `llm_interactive_rpg/app/motor/regras_engine.py`: motor mecânico.
+- `llm_interactive_rpg/app/motor/progressao.py`: cenas e status de missão.
+- `llm_interactive_rpg/app/motor/social.py`: humor, memória e negociação.
+- `llm_interactive_rpg/app/pipeline/parser_ia.py`: interpretação do texto.
+- `llm_interactive_rpg/app/pipeline/motor_bridge.py`: validação e pedido ao motor.
+- `llm_interactive_rpg/app/pipeline/narrador_ia.py`: narração e checagem objetiva.
+- `llm_interactive_rpg/app/views.py`: fluxos web e persistência da campanha.
+- `llm_interactive_rpg/app/cenarios/*.json`: cenários de Aúria, Obsidiana e Vesper.
+- `llm_interactive_rpg/app/regras/*.json`: tabelas oficiais do sistema.
+- `llm_interactive_rpg/frontend/src`: islas React.
+- `tests/`: testes unitários e de integração.
+- `evals/`: avaliações reais da interpretadora e de conversas completas.
+
+## Como validar
+
+Sem Gemini:
 
 ```bash
 python -m unittest discover -s tests -v
 python llm_interactive_rpg/app/regras/validar.py
 ```
 
-O primeiro comando deve terminar com `OK`; o segundo, com
-`OK: validação concluída`. Para executar somente os testes da ficha padrão:
+Dentro do projeto Django:
 
 ```bash
-python -m unittest discover -s tests -p 'test_ficha_padrao.py' -v
-```
-
-### Testar os modelos Django
-
-Aplique as migrations e, se necessário, crie uma conta administrativa:
-
-```bash
+python llm_interactive_rpg/manage.py check
+python llm_interactive_rpg/manage.py makemigrations --check --dry-run
 python llm_interactive_rpg/manage.py migrate
-python llm_interactive_rpg/manage.py createsuperuser
-```
-
-O painel pode ser iniciado em `http://127.0.0.1:8000/admin/` com:
-
-```bash
-python llm_interactive_rpg/manage.py runserver
-```
-
-Os testes Django do projeto também podem ser executados diretamente:
-
-```bash
 python llm_interactive_rpg/manage.py test tests --verbosity 2
 ```
 
-O teste `app.pipeline.test_gemini_dados_banco` cria dados temporários e chama a
-API real quando `GEMINI_API_KEY` está configurada. Sem a chave, ele é ignorado.
-
-### Teste interativo com Gemini
-
-Se ainda não existir, crie `.env` a partir do exemplo, sem sobrescrever um
-arquivo já configurado:
+Com Docker:
 
 ```bash
-cp -n .env.example .env
-```
-
-Edite `.env` e preencha `GEMINI_API_KEY`. Opcionalmente, defina `GEMINI_PARSER_MODEL`
-e `GEMINI_NARRATOR_MODEL`; quando a chave está ativa, parser e narrador descobrem
-modelos Gemini de texto disponíveis e alternam entre eles em falhas transitórias.
-Para usar também o servidor Django, preencha `DJANGO_SECRET_KEY` com uma chave
-própria. Não compartilhe o arquivo.
-Execute:
-
-```bash
-python main.py
-```
-
-Confirme a mensagem de seleção da ficha `bongo_chule`. No prompt `Jogador>`,
-experimente:
-
-```text
-Vou recolher uma pedra do chão.
-Ataco o rato selvagem com meu machado de pedra.
-sair
-```
-
-Confira a narração apresentada no terminal; detalhes como `status`, `rolagem`,
-`sucesso`, `dano_final`, personagem e cena permanecem no resultado mecânico interno
-e nos logs. A interpretação pode solicitar esclarecimentos e o resultado do dado é
-aleatório. Uma chamada real ao Gemini requer acesso à API e uma chave válida;
-os testes automáticos usam respostas simuladas. A segunda chamada tenta novamente
-uma vez em caso de falha; depois usa um fallback determinístico baseado no motor.
-
-## Como testar com Docker
-
-O Dockerfile já inclui dependências, código e regras. Com `.env` configurado,
-construa a imagem e execute os testes:
-
-```bash
-docker compose build
 docker compose run --rm --no-deps web python -m unittest discover -s tests -v
 docker compose run --rm --no-deps web python llm_interactive_rpg/app/regras/validar.py
+docker compose run --rm --no-deps web python llm_interactive_rpg/manage.py check
 ```
 
-Para executar o pipeline interativo:
+Build do frontend:
 
 ```bash
-docker compose run --rm --no-deps web python main.py
+cd llm_interactive_rpg/frontend
+npm install
+npm run build
 ```
 
-O comando padrão `docker compose up --build` inicia o servidor Django em
-`http://localhost:8000`; o jogo de teste é o comando interativo acima, não uma
-interface web. A configuração Docker é voltada ao desenvolvimento.
+## Verificações já realizadas
+
+- Validação dos arquivos JSON oficiais concluída com sucesso.
+- Build de produção das islas React concluído com sucesso.
+- Docker: PostgreSQL e Redis estão ativos; o serviço web está em execução.
+- Django não estava instalado no Python local usado para a conferência.
+- Uma execução direta de `python -m unittest discover -s tests -v` precisou
+  ser feita com o diretório Django no `PYTHONPATH`; sem isso, módulos
+  `app` e `config` podem não ser encontrados.
+- Há alterações locais não commitadas em código, testes e um JSON de outbox.
+  Também existe a migração não rastreada `0006_character_favorite_weapon.py`.
 
 ## Limitações atuais
 
-Os cadastros persistem no banco, mas o estado corrente da partida durante uma
-rodada continua sendo mantido em memória e não é retomado entre execuções. Há
-reações mecânicas básicas de inimigos, mas ainda não há escolha tática, reações
-autônomas de NPCs ou eventos ambientais, nem geração automática de uma jornada
-completa. A cena e os inimigos são exemplos; algumas ações dependem de
-informações adicionais no contexto.
+- A partida web persistida guarda ficha e estado da campanha, mas a demonstração
+  continua usando estado de sessão e não é retomada como uma jornada completa.
+- O terminal mantém personagem e cena em memória apenas durante a execução.
+- Técnicas táticas, eventos ambientais e reações autônomas completas ainda não
+  estão implementadas.
+- NPCs não têm uma árvore completa de rotina ou geração de jornada.
+- Algumas ações dependem de contexto suficiente ou de um alvo presente na cena.
+- "Continuar Jogo" ainda não conecta a partida com ficha e convites do backend.
+- As configurações atuais do Compose são voltadas a desenvolvimento e não
+  substituem as configurações necessárias para produção.

@@ -6,6 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from .social import preparar_para_combate, resolver_social, tornar_hostil
 from ..pipeline.schemas import (
     PERGUNTA_ESCLARECIMENTO_SEGURA,
     MotivoBloqueio,
@@ -27,6 +28,23 @@ class EsclarecimentoNecessario(ValueError):
 
 class RolagemNecessaria(Exception):
     """Interrompe a execução no primeiro teste antes de sortear o d20."""
+
+
+def pergunta_de_esclarecimento(pedido: PedidoMotor, cena: dict[str, Any]) -> str:
+    """Pergunta específica montada só com nomes da cena, nunca com texto do modelo."""
+    entidades = [e for grupo in ("inimigos", "npcs", "objetos") for e in cena.get(grupo, [])]
+    if pedido.duvida == "acao":
+        alvo = next((e for e in entidades if e.get("id") == pedido.parametros.alvo_id), None)
+        if alvo:
+            return f"O que você quer fazer com {alvo['nome']}: conversar, observar ou atacar?"
+    opcoes = {
+        "alvo": ("Quem ou o que é o alvo", entidades),
+        "destino": ("Para onde você quer ir", cena.get("saidas") or cena.get("locais", [])),
+    }.get(pedido.duvida or "")
+    nomes = [str(item["nome"]) for item in opcoes[1] if item.get("nome")] if opcoes else []
+    if not nomes:
+        return PERGUNTA_ESCLARECIMENTO_SEGURA
+    return f"{opcoes[0]}: {' ou '.join(filter(None, (', '.join(nomes[:-1]), nomes[-1])))}?"
 
 
 def _sincronizar(destino: Any, origem: Any) -> None:
@@ -64,6 +82,8 @@ class MotorRegras:
         self.tecnicas = {x["id"]: x for x in self._carregar("tecnicas")}
         self.efeitos = {x["id"]: x for x in self._carregar("efeitos")}
         self.tabela_itens = self._carregar("tabela_itens")
+        self.mancadas = self._carregar("mancadas")
+        self._validar_mancadas()
         self._rolagens_da_execucao: list[ResultadoRolagem] | None = None
 
     def _carregar(self, nome: str) -> Any:
@@ -101,6 +121,20 @@ class MotorRegras:
         assert rolagem.total is not None and rolagem.alvo_numero is not None
         return rolagem.critico or (not rolagem.mancada and rolagem.total >= rolagem.alvo_numero)
 
+    def _rolar_teste_jogador(
+        self, personagem: dict[str, Any], atributo_valor: int, alvo_numero: int,
+        vantagem: bool = False, desvantagem: bool = False,
+        rng: random.Random | None = None,
+    ) -> ResultadoRolagem:
+        desvantagem_proxima = personagem.get("desvantagem_proximo_teste", False)
+        rolagem = self.rolar_teste(
+            atributo_valor, alvo_numero, vantagem,
+            desvantagem or desvantagem_proxima, rng,
+        )
+        if desvantagem_proxima:
+            personagem.pop("desvantagem_proximo_teste", None)
+        return rolagem
+
     @staticmethod
     def calcular_dano(dano_base: int, protecao_alvo: int, critico: bool = False) -> tuple[int, int, int]:
         if dano_base < 0 or protecao_alvo < 0:
@@ -108,7 +142,9 @@ class MotorRegras:
         bruto = dano_base * (2 if critico else 1)
         return bruto, min(bruto, protecao_alvo), max(0, bruto - protecao_alvo)
 
-    def aplicar_dano(self, personagem: dict[str, Any], dano_final: int) -> list[str]:
+    def aplicar_dano(
+        self, personagem: dict[str, Any], dano_final: int, *, morte_ao_zerar: bool = False,
+    ) -> list[str]:
         if dano_final < 0:
             raise ValueError("Dano nao pode ser negativo.")
         coracoes = personagem["coracoes"]
@@ -119,12 +155,97 @@ class MotorRegras:
             self._remover_condicao(personagem, "paralisado")
             alteracoes.append("paralisado removido por dano")
         if anterior > 0 and coracoes["atual"] == 0:
-            condicoes = personagem.setdefault("condicoes", [])
-            if "caido" not in condicoes:
-                condicoes.append("caido")
-            personagem["turnos_caido"] = 0
-            alteracoes.append("condicao: caido")
+            if morte_ao_zerar:
+                condicoes = personagem.setdefault("condicoes", [])
+                if "morto" not in condicoes:
+                    condicoes.append("morto")
+                    alteracoes.append("condicao: morto")
+            else:
+                condicoes = personagem.setdefault("condicoes", [])
+                if "caido" not in condicoes:
+                    condicoes.append("caido")
+                personagem["turnos_caido"] = 0
+                alteracoes.append("condicao: caido")
         return alteracoes
+
+    def _validar_mancadas(self) -> None:
+        if not isinstance(self.mancadas, list) or len(self.mancadas) != 17:
+            raise ValueError("A tabela de mancadas deve conter exatamente 17 faixas.")
+
+        proxima_faixa = 1
+        campos_booleanos = ("recurso_aleatorio", "perder_turno", "desvantagem")
+        for mancada in self.mancadas:
+            if not isinstance(mancada, dict):
+                raise ValueError("Cada mancada deve ser um objeto.")
+            inicio = mancada.get("faixa_inicio")
+            fim = mancada.get("faixa_fim")
+            if (
+                not isinstance(inicio, int) or isinstance(inicio, bool)
+                or not isinstance(fim, int) or isinstance(fim, bool)
+                or inicio != proxima_faixa or fim < inicio or fim > 100
+            ):
+                raise ValueError("As faixas de mancadas devem cobrir 1-100 sem lacunas.")
+            if (
+                not isinstance(mancada.get("descricao"), str)
+                or not isinstance(mancada.get("dano"), int)
+                or isinstance(mancada.get("dano"), bool)
+                or mancada["dano"] < 0
+                or (mancada.get("condicao") is not None and not isinstance(mancada["condicao"], str))
+                or any(not isinstance(mancada.get(campo), bool) for campo in campos_booleanos)
+            ):
+                raise ValueError("Campos inválidos na tabela de mancadas.")
+            proxima_faixa = fim + 1
+        if proxima_faixa != 101:
+            raise ValueError("As faixas de mancadas devem cobrir 1-100 sem lacunas.")
+
+    def rolar_mancada(
+        self, personagem: dict[str, Any], rng: random.Random | None = None,
+    ) -> tuple[int, dict[str, Any], list[str]]:
+        gerador = rng if rng is not None else self.rng
+        dado = gerador.randint(1, 100)
+        if not isinstance(dado, int) or isinstance(dado, bool) or not 1 <= dado <= 100:
+            raise ValueError("O resultado da mancada deve estar entre 1 e 100.")
+        mancada = next(
+            (
+                item for item in self.mancadas
+                if item["faixa_inicio"] <= dado <= item["faixa_fim"]
+            ),
+            None,
+        )
+        if mancada is None:
+            raise ValueError("Nenhuma faixa de mancada corresponde ao resultado.")
+
+        efeitos = []
+        dano = mancada["dano"]
+        if dano:
+            self.aplicar_dano(personagem, dano)
+            efeitos.append(f"Perdeu {dano} {'coração' if dano == 1 else 'corações'}.")
+
+        condicao = mancada["condicao"]
+        if condicao:
+            self._condicao(personagem, condicao)
+            if condicao == "caido":
+                personagem["turnos_caido"] = 0
+            efeitos.append(f"Condição aplicada: {condicao}.")
+
+        if mancada["recurso_aleatorio"]:
+            inventario = personagem.get("inventario")
+            disponiveis = [
+                item for item, quantidade in (inventario.items() if isinstance(inventario, dict) else ())
+                if isinstance(quantidade, int) and not isinstance(quantidade, bool) and quantidade > 0
+            ]
+            if disponiveis:
+                recurso = disponiveis[gerador.randint(0, len(disponiveis) - 1)]
+                inventario[recurso] -= 1
+                efeitos.append(f"Perdeu 1 recurso: {recurso}.")
+
+        if mancada["perder_turno"]:
+            personagem["perder_proximo_turno"] = True
+            efeitos.append("Perdeu o próximo turno.")
+        if mancada["desvantagem"]:
+            personagem["desvantagem_proximo_teste"] = True
+            efeitos.append("Desvantagem no próximo teste.")
+        return dado, mancada, efeitos
 
     def aplicar_infeccao(self, personagem: dict[str, Any], pontos: int) -> list[str]:
         infeccao = personagem["infeccao"]
@@ -210,7 +331,10 @@ class MotorRegras:
             self._remover_condicao(personagem, "derrubado")
             return ResultadoMotor(status="executado", sucesso=True, efeitos=["Personagem levantou."])
         regra = self.regras["caido_solo"]["valores"]
-        rolagem = self.rolar_teste(self._atributo(personagem, "acaso"), regra["dificuldade"], pedido.teste.vantagem, pedido.teste.desvantagem, rng)
+        rolagem = self._rolar_teste_jogador(
+            personagem, self._atributo(personagem, "acaso"), regra["dificuldade"],
+            pedido.teste.vantagem, pedido.teste.desvantagem, rng,
+        )
         sucesso = self._sucesso(rolagem)
         alteracoes = []
         if sucesso:
@@ -243,7 +367,8 @@ class MotorRegras:
         return defesa
 
     def _teste(self, personagem: dict[str, Any], pedido: PedidoMotor, atributo: str, alvo: int, *, vantagem: bool = False, desvantagem: bool = False, penalidade: int = 0) -> ResultadoRolagem:
-        return self.rolar_teste(
+        return self._rolar_teste_jogador(
+            personagem,
             self._atributo(personagem, atributo) + penalidade, alvo,
             pedido.teste.vantagem or vantagem,
             pedido.teste.desvantagem or desvantagem or "zonzo" in personagem.get("condicoes", []),
@@ -256,6 +381,9 @@ class MotorRegras:
         objeto_improvisado: bool = False, atributo_forcado: str | None = None,
     ) -> ResultadoMotor:
         alvo = self._alvo(pedido, personagem, cena)
+        alvo_npc = any(alvo is npc for npc in cena.get("npcs", []))
+        if alvo_npc:
+            preparar_para_combate(alvo)
         defesa = self._defesa(alvo)
         protecao = alvo.get("protecao")
         if protecao is None and (alvo is personagem or alvo.get("tipo") == "macaco"):
@@ -268,6 +396,26 @@ class MotorRegras:
         if not isinstance(protecao, int) or protecao < 0 or "coracoes" not in alvo:
             raise EsclarecimentoNecessario("Protecao ou coracoes do alvo ausentes.")
         arma_id = None if magico else (pedido.parametros.objeto_id or pedido.parametros.equipamento_id)
+        if (
+            arma_id is None and pedido.tipo == "atacar"
+            and pedido.acao_id in (None, "golpear") and not objeto_improvisado
+        ):
+            equipamentos = self.equipamentos
+            itens_equipados = personagem.get("equipamentos", [])
+            favorita = personagem.get("arma_favorita_id")
+            candidatos = [
+                favorita if favorita in itens_equipados else None,
+                *itens_equipados,
+            ]
+            arma_id = next(
+                (
+                    item_id for item_id in candidatos
+                    if item_id
+                    and equipamentos.get(item_id, {}).get("categoria") == "arma"
+                    and isinstance(equipamentos[item_id].get("dano"), int)
+                ),
+                None,
+            )
         arma = self.equipamentos.get(arma_id or "")
         arremesso = pedido.acao_id == "arremessar"
         objeto = next((x for x in cena.get("objetos", []) if x.get("id") == arma_id), None)
@@ -313,19 +461,26 @@ class MotorRegras:
         rolagem = self._teste(personagem, pedido, atributo, defesa, vantagem=vantagem, desvantagem="cego" in condicoes, penalidade=-5 * ataques)
         personagem["ataques_no_turno"] = ataques + 1
         self._remover_condicao(personagem, "vantagem_ataque")
+        if alvo_npc:
+            tornar_hostil(cena, alvo)
         sucesso = self._sucesso(rolagem)
         bruto = aplicado = final = 0
         alteracoes = []
         if sucesso:
             bruto, aplicado, final = self.calcular_dano(dano_especial * multiplicador, protecao, rolagem.critico)
-            alteracoes = self.aplicar_dano(alvo, final)
+            alteracoes = self.aplicar_dano(alvo, final, morte_ao_zerar=alvo_npc)
             if alvo["coracoes"]["atual"] == 0 and alvo in cena.get("inimigos", []):
                 fato = f"derrotar:{alvo['id']}"
                 fatos = cena.setdefault("fatos", [])
                 if fato not in fatos:
                     fatos.append(fato)
         efeitos = ["Mancada: o narrador descreve um efeito comico."] if rolagem.mancada else []
-        return ResultadoMotor(status="executado", sucesso=sucesso, rolagem=rolagem, dano_bruto=bruto, protecao_aplicada=aplicado, dano_final=final, efeitos=efeitos, alteracoes_personagem=alteracoes)
+        return ResultadoMotor(
+            status="executado", sucesso=sucesso, rolagem=rolagem,
+            arma_usada=arma.get("nome") if arma else None,
+            dano_bruto=bruto, protecao_aplicada=aplicado, dano_final=final,
+            efeitos=efeitos, alteracoes_personagem=alteracoes,
+        )
 
     def _reagir_inimigos(
         self,
@@ -514,6 +669,10 @@ class MotorRegras:
                 raise EsclarecimentoNecessario("O objetivo da cena ainda nao foi concluido.")
             cena["abertura_transicao"] = True
             return ResultadoMotor(status="executado", sucesso=True, efeitos=["Abertura para transicao registrada."])
+        if pedido.tipo == "falar" and pedido.abordagem not in (None, "conversar"):
+            npc = next((n for n in cena.get("npcs", []) if n.get("id") == pedido.parametros.alvo_id), None)
+            if npc is not None:
+                return resolver_social(self, pedido, personagem, cena, npc)
         if pedido.teste.atributo_id:
             if not pedido.teste.dificuldade:
                 raise EsclarecimentoNecessario("Dificuldade qualitativa nao informada.")
@@ -587,7 +746,9 @@ class MotorRegras:
             dificuldade = self._dificuldade_contextual(personagem, alvo, "manha")
             if nome == "armadilha_improvisada":
                 self._consumir(personagem, "sucata")
-            rolagem = self.rolar_teste(atributo, dificuldade)
+            rolagem = self.rolar_teste(
+                atributo, dificuldade, rolagem_de_jogador=False,
+            )
             sucesso = not self._sucesso(rolagem)
             if sucesso:
                 self._condicao(alvo, "cego" if nome == "sujeira_nos_olhos" else "derrubado")
@@ -708,6 +869,7 @@ class MotorRegras:
                 codigo = "ESCLARECIMENTO_NECESSARIO" if resultado.status == "aguardando_esclarecimento" else self._codigo_bloqueio(detalhe)
                 resultado.motivo_bloqueio = MotivoBloqueio(codigo=codigo, detalhe=detalhe)
         resultado.acao_executada = self._acao_do_pedido(pedido)
+        resultado.abordagem = pedido.abordagem
         if self._rolagens_da_execucao and not resultado.rolagens:
             resultado.rolagens = [
                 rolagem.model_dump(mode="json") for rolagem in self._rolagens_da_execucao
@@ -779,14 +941,14 @@ class MotorRegras:
         if pedido.perguntas_pendentes:
             resultado = ResultadoMotor(
                 status="aguardando_esclarecimento",
-                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+                efeitos=[pergunta_de_esclarecimento(pedido, cena_original)],
             )
             return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
         if pedido.tipo == "outro":
             resultado = ResultadoMotor(
                 status="aguardando_esclarecimento",
                 sucesso=False,
-                efeitos=[PERGUNTA_ESCLARECIMENTO_SEGURA],
+                efeitos=[pergunta_de_esclarecimento(pedido, cena_original)],
             )
             return self._finalizar_resultado(resultado, pedido, personagem_antes, cena_antes, personagem, cena_original)
         if (
@@ -817,7 +979,21 @@ class MotorRegras:
                 else:
                     resultado = self._acao(pedido, personagem_copia, cena)
             if resultado.status == "executado":
-                if resultado.rolagem and resultado.rolagem.mancada and not any("Mancada" in efeito for efeito in resultado.efeitos):
+                rolagem_do_jogador = bool(
+                    resultado.rolagem
+                    and any(
+                        rolagem is resultado.rolagem
+                        for rolagem in self._rolagens_da_execucao or ()
+                    )
+                )
+                if rolagem_do_jogador and resultado.rolagem.mancada:
+                    dado, mancada, efeitos_mancada = self.rolar_mancada(personagem_copia)
+                    resultado.rolagem.mancada_d100 = dado
+                    resultado.rolagem.punicao_mancada = mancada["descricao"]
+                    resultado.efeitos.extend(efeitos_mancada)
+                if rolagem_do_jogador and resultado.rolagem.mancada and not any(
+                    "Mancada" in efeito for efeito in resultado.efeitos
+                ):
                     resultado.efeitos.append("Mancada: o narrador descreve um efeito comico.")
                 self._reagir_inimigos(personagem_copia, cena, resultado)
                 self._avancar(personagem_copia, cena)

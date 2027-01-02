@@ -125,7 +125,7 @@
     efeitosDestino.replaceChildren();
     window.clearTimeout(temporizadorEfeito);
     if (seloNarrador) seloNarrador.classList.remove('pulso-destino');
-    resultadoDado.textContent = 'Processando sua ação...';
+    resultadoDado.textContent = 'O narrador pondera sua ação...';
     dado.classList.remove('rolando');
     dado.classList.add('preparando');
     const controlador = new AbortController();
@@ -140,12 +140,12 @@
       if (!resposta.headers.get('content-type')?.includes('application/json')) {
         throw new Error(resposta.redirected
           ? 'Sua sessão pode ter expirado. Recarregue a página e entre novamente.'
-          : 'O servidor não respondeu corretamente. Recarregue antes de tentar novamente.');
+          : 'O narrador não respondeu corretamente. Recarregue a página e tente de novo.');
       }
       const dados = await resposta.json();
       if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível processar sua ação.');
       if (!Array.isArray(dados.rolagens) || !dados.rolagens.every((n) => Number.isInteger(n) && n >= 1 && n <= 20) || typeof dados.narracao !== 'string') {
-        throw new Error('O servidor retornou uma resposta inválida. Recarregue a página.');
+        throw new Error('A resposta do narrador veio ilegível. Recarregue a página.');
       }
       narracao.textContent = dados.narracao;
       dado.classList.remove('preparando');

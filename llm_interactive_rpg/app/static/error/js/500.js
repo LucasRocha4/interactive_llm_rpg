@@ -2,24 +2,24 @@
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var phrases = [
-    'Parece que alguém tropeçou nos dados. Os magos já estão consertando.',
-    'O mestre derrubou a pilha de fichas. Estamos reorganizando a mesa.',
-    'Um mímico se disfarçou de servidor. Já chamamos reforços.',
-    'O dragão dormiu em cima dos servidores. Tentando acordá-lo com educação.',
-    'Um feitiço saiu pela culatra. Os magos estão limpando a fumaça.',
-    'O bardo desafinou e o servidor travou. Já pedimos outra música.',
-    'Falha crítica no backend. Os clérigos estão curando o que dá.',
-    'O ladino roubou uma linha de código. Estamos atrás dele.',
-    'Os goblins roeram um cabo. Mandamos o anão engenheiro.',
-    'A taverna pegou fogo (de leve). Os magos-bombeiros já chegaram.',
-    'O mago errou o encantamento e transformou o servidor em sapo. Revertendo...',
+    'A mesa balançou e os dados rolaram. Estamos reorganizando tudo.',
+    'O narrador derrubou a pilha de fichas. Reorganizando a mesa.',
+    'Algo travou do nosso lado. Já estamos reparando.',
+    'A Praga chegou até os servidores. Tentando contê-la com educação.',
+    'Uma carroça tombou no caminho. Estamos desvirando.',
+    'A taverna ficou sem tinta para o registro. Buscando mais.',
+    'Falha crítica nos bastidores. Já estamos atrás do problema.',
+    'A Fenda do Meio engoliu uma linha de código. Resgatando.',
+    'Um cabo se soltou na estrada. Mandamos alguém atrás dele.',
+    'A taverna pegou fogo (de leve). Já controlamos.',
+    'O encantamento deu errado e o servidor travou. Revertendo...',
     'Rolamos iniciativa e o servidor tirou 1. Tente de novo em instantes.',
-    'Uma poção de cura caiu no teclado. Secando os pergaminhos.',
-    'O druida resolveu regar o servidor. Não era assim que funcionava.',
-    'O necromante tentou ressuscitar um processo morto. Deu ruim.',
-    'A mesa balançou e os dados rolaram. Procurando o d20 embaixo do sofá.',
-    'O bardo cantou uma nota proibida. O servidor nunca mais foi o mesmo.',
-    'Um kobold apertou o botão vermelho. Ninguém sabia que existia.'
+    'Uma poção caiu no teclado. Secando os pergaminhos.',
+    'O Conclave de Ferro pediu revisão do mapa. Aguarde um instante.',
+    'Um processo morto tentou voltar. Deu ruim, mas já resolvemos.',
+    'Os dados rolaram para baixo da mesa. Procurando o d20.',
+    'O bardo desafinou e o servidor travou. Já pedimos outra música.',
+    'Alguém apertou um botão que ninguém sabia que existia.'
   ];
 
   var subtitleEl = document.getElementById('subtitle');
@@ -442,9 +442,9 @@
       if (results.length < pending) return;
       var a = results[0], b = results[1], text;
       if (a === 1 && b === 1) text = 'Olhos de cobra! O servidor chorou em silêncio.';
-      else if (a === 20 && b === 20) text = 'Dois 20! Muita sorte, mas os magos ainda precisam de tempo.';
+      else if (a === 20 && b === 20) text = 'Dois 20! Muita sorte, mas ainda precisamos de tempo.';
       else if (a === 1 || b === 1) text = 'Você rolou ' + a + ' e ' + b + '. Um 1 por aí explica muita coisa.';
-      else if (a + b >= 30) text = 'Você rolou ' + a + ' e ' + b + '. Os magos se sentiram motivados.';
+      else if (a + b >= 30) text = 'Você rolou ' + a + ' e ' + b + '. A equipe se sentiu motivada.';
       else text = 'Você rolou ' + a + ' e ' + b + '. Ajudou... um pouquinho.';
       if (perceptionEl) perceptionEl.textContent = text;
     }

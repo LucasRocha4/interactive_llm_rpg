@@ -1,0 +1,12 @@
+/* Navbar única do Tetragon (incluída por templates/app/_navbar.html). */
+.tg-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: 1240px; margin: 0 auto; padding: 1.1rem clamp(1rem, 3.5vw, 3rem); border-bottom: 1px solid rgba(201, 165, 92, .22); font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; position: relative; z-index: 5; }
+.tg-nav--sobreposta { position: absolute; top: 0; left: 0; right: 0; border-bottom: 0; max-width: none; }
+.tg-nav__marca { font: 600 1.05rem/1 "Cormorant Garamond", Georgia, "Times New Roman", serif; letter-spacing: .42em; text-decoration: none; background: linear-gradient(180deg, #f1dc9e, #b58e45 60%, #8a6a2c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tg-nav__links { display: flex; align-items: center; gap: 1.6rem; font-size: .74rem; font-weight: 500; line-height: 1; letter-spacing: .14em; text-transform: uppercase; }
+.tg-nav__links a, .tg-nav__links button { color: #b9ad98; text-decoration: none; background: none; border: 0; padding: .4rem 0; font: inherit; font-size: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.tg-nav__links a:hover, .tg-nav__links button:hover { color: #e6c987; }
+.tg-nav__links a[aria-current="page"] { color: #e6c987; border-bottom: 1px solid #c9a55c; }
+.tg-nav__links .tg-nav__destaque { color: #e6c987; border-bottom: 1px solid #c9a55c; }
+.tg-nav__links form { margin: 0; }
+.tg-nav a:focus-visible, .tg-nav button:focus-visible { outline: 2px solid #e6c987; outline-offset: 3px; }
+@media (max-width: 600px) { .tg-nav__links { gap: 1rem; } .tg-nav__marca { letter-spacing: .3em; } }

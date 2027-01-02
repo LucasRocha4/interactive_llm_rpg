@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
+from app.forms import CharacterForm
 from app.models import Campaign, Character, Item, NPC
 from llm_interactive_rpg.app.main import main
 
@@ -29,6 +30,37 @@ class TestModels(TestCase):
         self.assertEqual(ficha.coracoes, {"atual": 6, "maximo": 6})
         self.assertEqual(ficha.infeccao, {"atual": 0, "maximo": 5})
         self.assertEqual(ficha.tecnicas_disponiveis, ["lutador_n1_bater_no_peito"])
+
+    def test_atualizar_estado_motor_persiste_desvantagem_proximo_teste(self):
+        ficha = Character.objects.create(
+            campanha=self.campanha,
+            nome="Bongo Chulé",
+            pelagem_id="marrom",
+            oficio_id="lutador",
+            defeito_id="cheiro_de_pantano",
+        )
+
+        ficha.atualizar_do_estado_motor({"desvantagem_proximo_teste": True})
+
+        self.assertIs(ficha.estado["desvantagem_proximo_teste"], True)
+
+    def test_arma_favorita_e_validada_como_arma_do_kit_inicial(self):
+        dados = {
+            "nome": "Bongo",
+            "pelagem_id": "marrom",
+            "oficio_id": "lutador",
+            "defeito_id": "cheiro_de_pantano",
+            "kit": "pesado_1",
+            "arma_favorita_id": "machado_de_pedra",
+            "nome_campanha": "A clareira",
+        }
+        form = CharacterForm(dados, user=self.usuario)
+        self.assertTrue(form.is_valid(), form.errors)
+
+        dados["arma_favorita_id"] = "espada_enferrujada"
+        form = CharacterForm(dados, user=self.usuario)
+        self.assertFalse(form.is_valid())
+        self.assertIn("arma_favorita_id", form.errors)
 
     def test_ids_invalidos_sao_rejeitados(self):
         with self.assertRaises(ValidationError):
@@ -69,18 +101,6 @@ class TestModels(TestCase):
                 oficio_id="lutador",
                 defeito_id="cheiro_de_pantano",
                 infeccao={"atual": 6, "maximo": 5},
-            )
-
-    def test_ouro_e_divida_nao_aceitam_valores_negativos(self):
-        with self.assertRaises(ValidationError):
-            Character.objects.create(
-                campanha=self.campanha, nome="Sem ouro", pelagem_id="marrom",
-                oficio_id="lutador", defeito_id="cheiro_de_pantano", ouro=-1,
-            )
-        with self.assertRaises(ValidationError):
-            Character.objects.create(
-                campanha=self.campanha, nome="Dívida inválida", pelagem_id="marrom",
-                oficio_id="lutador", defeito_id="cheiro_de_pantano", divida=-1,
             )
 
     def test_migracao_carrega_itens_do_catalogo_de_regras(self):

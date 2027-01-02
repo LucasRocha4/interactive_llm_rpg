@@ -17,6 +17,8 @@ TipoIntencao = Literal[
 TipoAlvo = Literal["inimigo", "npc", "objeto", "local", "proprio", "nenhum"]
 TipoAtributo = Literal["garra", "manha", "pulo", "acaso"]
 TipoDificuldade = Literal["facil", "media", "dificil", "absurda"]
+TipoAbordagem = Literal["conversar", "persuadir", "intimidar", "enganar", "pechinchar"]
+TipoDuvida = Literal["acao", "alvo", "destino"]
 PERGUNTA_ESCLARECIMENTO_SEGURA = "Descreva a ação do jogo com mais detalhes."
 
 
@@ -52,6 +54,9 @@ class IntentJogador(ModeloEstrito):
     # escolhidos pelo Parser entre os listados na cena; o motor os valida.
     sinais_detectados: list[str] = Field(default_factory=list)
     destino_cena_id: str | None = None
+    abordagem: TipoAbordagem | None = None
+    valor_pedido: int | None = None
+    duvida: TipoDuvida | None = None
 
 
 class ParametrosMotor(ModeloEstrito):
@@ -83,6 +88,9 @@ class PedidoMotor(ModeloEstrito):
     perguntas_pendentes: list[str] = Field(default_factory=list)
     sinais_detectados: list[str] = Field(default_factory=list)
     destino_cena_id: str | None = None
+    abordagem: TipoAbordagem | None = None
+    valor_pedido: int | None = None
+    duvida: TipoDuvida | None = None
 
     def to_json_payload(self) -> dict[str, object]:
         return self.model_dump(mode="json")
@@ -97,6 +105,8 @@ class ResultadoRolagem(ModeloEstrito):
     alvo_numero: int | None = None
     critico: bool = False
     mancada: bool = False
+    mancada_d100: int | None = None
+    punicao_mancada: str | None = None
 
 
 class ResultadoReacaoInimigo(ModeloEstrito):
@@ -118,6 +128,7 @@ class ResultadoMotor(ModeloEstrito):
     status: Literal["executado", "aguardando_esclarecimento", "bloqueado_condicao", "aguardando_rolagem"]
     sucesso: bool | None = None
     rolagem: ResultadoRolagem | None = None
+    arma_usada: str | None = None
     dano_bruto: int = 0
     protecao_aplicada: int = 0
     dano_final: int = 0
@@ -140,3 +151,11 @@ class ResultadoMotor(ModeloEstrito):
     cena_atual: str | None = None
     mudancas_missao: list[str] = Field(default_factory=list)
     pendencia_em_cena: str | None = None
+    # Fatos em linguagem de mundo, prontos para o jogador; podem citar quantias.
+    fatos_mundo: list[str] = Field(default_factory=list)
+    abordagem: str | None = None
+    ouro_recebido: int = 0
+    # Contexto exclusivo da narração. ``texto_jogador`` é dado não confiável.
+    texto_jogador: str = ""
+    situacao: dict[str, Any] = Field(default_factory=dict)
+    npcs_narrativos: list[dict[str, Any]] = Field(default_factory=list)

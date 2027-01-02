@@ -16,10 +16,14 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 
+from .social import npc_hostil
+
 
 LOGGER = logging.getLogger("rpg.progressao")
 
-STATUS_MISSAO_FINAIS = {"concluida"}
+STATUS_MISSAO_FINAIS = {"concluida", "cancelada"}
+# Interpretação e segredos ficam no cenário; só chegam ao narrador, nunca ao navegador.
+CAMPOS_NARRATIVOS = {"personalidade", "quer", "fala", "limites", "sabe", "segredo"}
 
 
 @dataclass
@@ -56,12 +60,41 @@ def contexto_para_parser(cena: dict[str, Any]) -> dict[str, list[dict[str, str]]
 
 def _resolver_entidades(cenario: dict[str, Any], itens: list[Any], grupo: str) -> list[dict[str, Any]]:
     catalogo = {e["id"]: e for e in cenario.get(grupo, [])}
-    return [deepcopy(i if isinstance(i, dict) else catalogo[i]) for i in itens]
+    return [sem_campos_narrativos(i if isinstance(i, dict) else catalogo[i]) for i in itens]
 
 
-def aplicar_cena_do_cenario(cena: dict[str, Any], cenario: dict[str, Any], cena_id: str) -> None:
-    """Coloca ``cena`` (dict de estado) na cena ``cena_id`` do cenário, in-place."""
+def sem_campos_narrativos(entidade: dict[str, Any]) -> dict[str, Any]:
+    return deepcopy({k: v for k, v in entidade.items() if k not in CAMPOS_NARRATIVOS})
+
+
+def _trocar_inimigos(
+    cena: dict[str, Any], cenario: dict[str, Any], cena_id: str, flags: dict[str, Any],
+) -> None:
+    """Cada cena guarda os próprios inimigos, com os ferimentos que já tinham."""
     definicao = cenario["cenas"][cena_id]
+    if cena.get("cena_id") != cena_id:
+        guardados = cena.setdefault("inimigos_por_cena", {})
+        if cena.get("cena_id"):
+            guardados[cena["cena_id"]] = cena.get("inimigos", [])
+        cena["inimigos"] = guardados.pop(cena_id, None)
+        if cena["inimigos"] is None:
+            cena["inimigos"] = _resolver_entidades(cenario, definicao.get("inimigos", []), "inimigos")
+    presentes = {i.get("id") for i in cena.setdefault("inimigos", [])}
+    cena["inimigos"] += _resolver_entidades(cenario, [
+        a["inimigo"] for a in definicao.get("aparicoes", [])
+        if flags.get(a["se_flag"]) and a["inimigo"]["id"] not in presentes
+    ], "inimigos")
+
+
+def aplicar_cena_do_cenario(
+    cena: dict[str, Any], cenario: dict[str, Any], cena_id: str, flags: dict[str, Any] | None = None,
+) -> None:
+    """Coloca ``cena`` (dict de estado) na cena ``cena_id`` do cenário, in-place.
+
+    Reaplicar a cena atual apenas a atualiza com o cenário, preservando os inimigos.
+    """
+    definicao = cenario["cenas"][cena_id]
+    _trocar_inimigos(cena, cenario, cena_id, flags or {})
     nomes = {c["id"]: c["nome"] for c in cenario.get("locais", [])}
     nomes.update({k: v["nome"] for k, v in cenario["cenas"].items()})
     saidas = [
@@ -74,7 +107,10 @@ def aplicar_cena_do_cenario(cena: dict[str, Any], cenario: dict[str, Any], cena_
         saidas=saidas,
         sinais_aceitos=deepcopy(definicao.get("sinais", [])),
         locais=[{"id": s["id"], "nome": s["nome"]} for s in saidas],
-        npcs=_resolver_entidades(cenario, definicao.get("npcs", []), "npcs"),
+        npcs=[
+            npc for npc in _resolver_entidades(cenario, definicao.get("npcs", []), "npcs")
+            if not npc_hostil(cena, npc["id"])
+        ],
         objetos=_resolver_entidades(cenario, definicao.get("objetos", []), "objetos"),
     )
 
@@ -172,7 +208,7 @@ def processar_progressao(
         if bloqueio:
             res.motivo_bloqueio, res.pendencia_em_cena = bloqueio
         else:
-            aplicar_cena_do_cenario(cena, cenario, destino)
+            aplicar_cena_do_cenario(cena, cenario, destino, flags)
             res.transicao_realizada = True
             res.cena_atual = cena["local_atual"]
             conclusao = objetivo.get("conclusao", {})
@@ -193,5 +229,6 @@ def texto_objetivo(cenario: dict[str, Any], status: str) -> str:
         "concluida": "Objetivo da missão concluído.",
         "recusada": f"Missão recusada: {descricao}",
         "ignorada": f"Missão deixada de lado: {descricao}",
+        "cancelada": f"Missão perdida: {descricao}",
         "disponivel": f"Missão oferecida: {descricao}",
     }.get(status, descricao)
